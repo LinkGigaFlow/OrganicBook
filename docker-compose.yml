@@ -49,7 +49,8 @@ services:
       S3_SECRET_KEY: cuaderno-secreto
       S3_BUCKET: cuaderno
       WHISPER_MODEL: ${WHISPER_MODEL:-small}
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://localhost:5173,http://localhost:4173}
+      # Navegador y apps nativas (Capacitor: https://localhost y capacitor://localhost; Tauri).
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://localhost:5173,http://localhost:4173,https://localhost,capacitor://localhost,http://tauri.localhost,tauri://localhost}
     volumes:
       # El modelo de Whisper se descarga la primera vez y queda guardado.
       - whisper:/models

@@ -53,6 +53,16 @@ docker compose up --build
 - Prueba de humo contra la pila: `apps/api/.venv/Scripts/python apps/api/scripts/smoke.py audio.wav`.
 - pytest contra PostgreSQL: `TEST_DATABASE_URL=postgresql+psycopg://cuaderno:cuaderno@localhost:5432/cuaderno_test npm run test:api`.
 
+## Apps nativas
+
+Android e iOS con Capacitor y escritorio (Windows, macOS, Linux) con Tauri: compilar, permisos
+y cómo verificarlas en [docs/APPS.md](docs/APPS.md).
+
+```sh
+npm run app:android   # APK de depuración
+npm run app:desktop   # instaladores de escritorio
+```
+
 ## Estructura
 
 ```text

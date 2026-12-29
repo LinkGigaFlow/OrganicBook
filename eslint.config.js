@@ -14,6 +14,10 @@ export default tseslint.config(
       '**/playwright-report/**',
       '**/test-results/**',
       'apps/api/**',
+      // Proyectos nativos generados (Capacitor y Tauri) y sus copias de la app.
+      'apps/web/android/**',
+      'apps/web/ios/**',
+      'apps/web/src-tauri/**',
       'prototype/**',
     ],
   },

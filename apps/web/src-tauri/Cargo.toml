@@ -1,0 +1,27 @@
+[package]
+name = "cuaderno"
+version = "1.0.0"
+description = "Cuaderno: notas con bloques, dibujo, voz y LaTeX, y cuadernos orgánicos"
+authors = ["Cuaderno"]
+license = ""
+repository = ""
+edition = "2024"
+rust-version = "1.92"
+
+[lib]
+name = "cuaderno_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.8.1", features = [] }
+
+[dependencies]
+serde_json = "1.0"
+serde = { version = "1.0", features = ["derive"] }
+log = "0.4"
+tauri = { version = "2.13.1", features = [] }
+tauri-plugin-log = "2"
+
+# Linux: activar el micrófono y la cámara en WebKitGTK.
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit2gtk = "3"

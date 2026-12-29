@@ -11,7 +11,8 @@ export default defineConfig({
     // App instalable que funciona sin conexión: un service worker guarda la app al instalarla.
     VitePWA({
       registerType: 'autoUpdate',
-      injectRegister: 'auto',
+      // Se registra a mano en main.tsx: solo en el navegador, no dentro de las apps nativas.
+      injectRegister: false,
       includeAssets: ['favicon.svg', 'icon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Cuaderno',

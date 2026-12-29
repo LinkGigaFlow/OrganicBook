@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- macOS: textos de los permisos que el sistema muestra la primera vez. -->
+<plist version="1.0">
+<dict>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Cuaderno usa el micrófono para dictar y grabar notas de voz.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Cuaderno usa la cámara para agregar fotos a tus notas.</string>
+</dict>
+</plist>

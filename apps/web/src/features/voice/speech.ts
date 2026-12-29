@@ -42,6 +42,8 @@ export const speechSupported = () => speechCtor() !== null;
 export const MSG = {
   unsupported:
     'Este navegador no trae dictado por voz. Prueba con Chrome o Edge (en iPhone, Safari); también puedes grabar una nota de voz.',
+  desktopNeedsServer:
+    'En la app de escritorio el dictado se transcribe en tu servidor: entra a tu cuenta (Sincronizar, abajo a la izquierda) para dictar.',
   insecure: 'El micrófono solo funciona en una conexión segura (https) o en la app instalada.',
   blocked:
     'El micrófono está bloqueado. Permite el acceso desde el candado de la barra de direcciones y vuelve a intentar. Si la app está dentro de otra página, ábrela en su propia pestaña.',

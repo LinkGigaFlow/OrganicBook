@@ -49,7 +49,11 @@ class Settings:
         default_factory=lambda: _list(
             os.environ.get(
                 "CORS_ORIGINS",
-                "http://localhost:5173,http://localhost:4173,http://127.0.0.1:5173",
+                # Navegador (dev y build) y apps nativas: Capacitor (Android https://localhost,
+                # iOS capacitor://localhost) y Tauri (Windows http://tauri.localhost,
+                # macOS/Linux tauri://localhost).
+                "http://localhost:5173,http://localhost:4173,http://127.0.0.1:5173,"
+                "https://localhost,capacitor://localhost,http://tauri.localhost,tauri://localhost",
             )
         )
     )
