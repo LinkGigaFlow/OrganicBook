@@ -3,3 +3,5 @@
 *.jpg binary
 *.webp binary
 *.woff2 binary
+# Los .bat de Windows necesitan CRLF (gradlew.bat)
+*.bat text eol=crlf
