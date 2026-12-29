@@ -30,10 +30,34 @@ npx -w @cuaderno/web playwright install chromium   # solo para pruebas e2e
 | `npm run lint`      | ESLint                                             |
 | `npm run format`    | Prettier (`format:check` para solo verificar)      |
 
+## Todo en local con Docker (sincronización y transcripción)
+
+```sh
+docker compose up --build
+```
+
+| Servicio   | Dirección                                        |
+| ---------- | ------------------------------------------------ |
+| App web    | http://localhost:8080                            |
+| API        | http://localhost:8000 (documentación en `/docs`) |
+| MinIO      | http://localhost:9001 (usuario `cuaderno`)       |
+| PostgreSQL | `localhost:5432` (usuario y base `cuaderno`)     |
+
+- En la app, el pie de la barra lateral («Sincronizar») abre la cuenta. Sin cuenta todo sigue
+  funcionando solo en el dispositivo.
+- Para el celular en la misma red: en la cuenta, «Servidor» = `http://<IP-del-PC>:8000`, y
+  levanta la pila con `S3_PUBLIC_ENDPOINT=http://<IP-del-PC>:9000` y
+  `CORS_ORIGINS=http://<IP-del-PC>:8080`.
+- Whisper descarga el modelo (`WHISPER_MODEL`, por defecto `small`) la primera vez que transcribe.
+- MinIO se compila desde su código oficial (`docker/minio`): ya no publica imágenes en Docker Hub.
+- Prueba de humo contra la pila: `apps/api/.venv/Scripts/python apps/api/scripts/smoke.py audio.wav`.
+- pytest contra PostgreSQL: `TEST_DATABASE_URL=postgresql+psycopg://cuaderno:cuaderno@localhost:5432/cuaderno_test npm run test:api`.
+
 ## Estructura
 
 ```text
 apps/web         React + TS + Vite + Tailwind + Zustand + Dexie
-apps/api         FastAPI + pytest
+apps/api         FastAPI + SQLAlchemy + Alembic + MinIO (S3) + faster-whisper
 packages/shared  Tipos del modelo de datos (@cuaderno/shared)
+docker           Imágenes auxiliares (MinIO)
 ```

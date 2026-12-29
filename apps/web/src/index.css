@@ -274,6 +274,90 @@
     padding: 10px 12px 0;
     border-top: 1px solid var(--line);
   }
+  /* Sincronización: estado al pie de la barra lateral */
+  .side-foot.sync {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    width: 100%;
+    text-align: left;
+    padding: 10px 12px;
+    min-height: 44px;
+    border-radius: 0;
+  }
+  .side-foot.sync:hover {
+    background: var(--hover);
+  }
+  .side-foot.sync span {
+    display: grid;
+    min-width: 0;
+  }
+  .side-foot.sync b {
+    color: var(--ink);
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .side-foot.sync small {
+    font-size: 12px;
+  }
+  .dot {
+    flex: none;
+    width: 9px;
+    height: 9px;
+    margin-top: 5px;
+    border-radius: 50%;
+    background: var(--line);
+  }
+  .dot.ok {
+    background: #2b8a3e;
+  }
+  .dot.wait {
+    background: #f08c00;
+  }
+  .dot.bad {
+    background: var(--danger);
+  }
+  .account .field,
+  .card .field {
+    display: grid;
+    gap: 4px;
+    margin-bottom: 12px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .card .field input {
+    min-height: 44px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0 12px;
+    background: var(--bg);
+    color: var(--ink);
+    font: inherit;
+    font-size: 16px;
+    font-weight: 400;
+  }
+  .card .field input:focus {
+    outline: 2px solid var(--ac);
+    outline-offset: -1px;
+  }
+  .card details {
+    margin-bottom: 12px;
+    font-size: 14px;
+    color: var(--mute);
+  }
+  .card summary {
+    cursor: pointer;
+    min-height: 32px;
+  }
+  .card .err {
+    color: var(--danger);
+  }
+  .acts button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
 
   /* ---------- barra superior ---------- */
   .top {

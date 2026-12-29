@@ -2,6 +2,8 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { Toast } from '../components/ui/Toast';
 import { useAppearance } from '../features/settings/appearance';
+import { useSyncRuntime } from '../lib/sync/runtime';
+import { useSyncStore } from '../lib/sync/store';
 import { VoiceBubble } from '../features/voice/VoiceBubble';
 import { db } from '../lib/db';
 import { childrenOf, isAlive, pages as repo } from '../lib/pages';
@@ -15,6 +17,7 @@ export function App() {
   const all = useLiveQuery(() => db.pages.toArray(), []);
   const currentId = useAppStore((s) => s.currentPageId);
   useAppearance();
+  useSyncRuntime();
   const drawerOpen = useAppStore((s) => s.drawerOpen);
   const setDrawer = useAppStore((s) => s.setDrawer);
 
@@ -24,6 +27,11 @@ export function App() {
 
   const alive = (all ?? []).filter(isAlive);
   const current = alive.find((p) => p.id === currentId);
+  const remoteAt = useSyncStore((s) => (currentId ? s.remoteRev[currentId] : undefined));
+  // Se vuelve a abrir la página solo cuando la base local ya muestra la versión que llegó.
+  // (Se actualiza durante el render: es estado derivado del anterior, sin efecto aparte.)
+  const [shownAt, setShownAt] = useState<string | undefined>();
+  if (remoteAt && current?.updatedAt === remoteAt && shownAt !== remoteAt) setShownAt(remoteAt);
 
   // Si la página guardada ya no existe, abre la primera (o crea una si no queda ninguna).
   useEffect(() => {
@@ -50,7 +58,8 @@ export function App() {
         {current ? (
           <>
             <TopBar pages={alive} page={current} />
-            <PageView key={current.id} page={current} />
+            {/* Si la página cambió en otro dispositivo, se vuelve a abrir con lo nuevo. */}
+            <PageView key={`${current.id}:${shownAt ?? ''}`} page={current} />
           </>
         ) : (
           <div className="loading" aria-busy="true" />

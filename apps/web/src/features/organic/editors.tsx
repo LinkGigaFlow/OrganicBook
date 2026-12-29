@@ -10,6 +10,8 @@ import { BlockEditor, type BlockEditorHandle } from '../pages/editor/BlockEditor
 import { formatDuration, MAX_AUDIO_BYTES, saveRecording, useRecorder } from '../voice/recorder';
 import { type Dictation, startDictation, speechSupported } from '../voice/speech';
 import { useAppStore } from '../../app/store';
+import { apiFor, getEngine } from '../../lib/sync/runtime';
+import { useSyncStore } from '../../lib/sync/store';
 import { dimmedBg } from './look';
 
 /** Pide una imagen al usuario, la reduce y la guarda; entrega su `fileId`. */
@@ -328,6 +330,28 @@ export function VoiceEditor({
   const transcribing = useRef<Dictation | null>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const recording = state.status === 'recording';
+  const session = useSyncStore((s) => s.session);
+  const [serverBusy, setServerBusy] = useState(false);
+
+  /** Transcribe el audio en el servidor (faster-whisper) y lo deja en la transcripción. */
+  const transcribeOnServer = async () => {
+    const fileId = note.audioFileId;
+    if (!fileId) return;
+    setServerBusy(true);
+    try {
+      await getEngine().ensureUploaded(fileId);
+      const text = await apiFor().transcribe(fileId, lang);
+      if (!text) toast('No se reconoció texto en el audio');
+      else {
+        onChange({ text });
+        if (textRef.current) textRef.current.value = text;
+      }
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'No se pudo transcribir');
+    } finally {
+      setServerBusy(false);
+    }
+  };
 
   // La transcripción en vivo agrega texto al final mientras se graba.
   useEffect(() => () => transcribing.current?.stop(), []);
@@ -430,6 +454,18 @@ export function VoiceEditor({
           }}
         />
       </div>
+      {session && note.audioFileId ? (
+        <div className="rrow">
+          <button
+            type="button"
+            className="btn"
+            disabled={serverBusy}
+            onClick={() => void transcribeOnServer()}
+          >
+            {serverBusy ? 'Transcribiendo…' : 'Transcribir con el servidor'}
+          </button>
+        </div>
+      ) : null}
       <div className="vlab">Transcripción</div>
       <textarea
         ref={textRef}

@@ -1,6 +1,7 @@
 import type { AnyPage, Block, OrganicPage, Page } from '@cuaderno/shared';
 import { organicInit } from '../features/organic/model';
 import { db, type CuadernoDB } from './db';
+import { enqueue } from './sync/outbox';
 import { norm, strip, uid } from './text';
 
 let lastTime = 0;
@@ -144,6 +145,7 @@ export class PageRepo {
   async create(parentId: string | null, init: Partial<Page> = {}): Promise<Page> {
     const p = newPage(parentId, init);
     await this.d.pages.add(p);
+    await enqueue(this.d, 'page', [p.id]);
     return p;
   }
 
@@ -153,6 +155,7 @@ export class PageRepo {
   ): Promise<OrganicPage> {
     const p = newOrganicPage(parentId, init);
     await this.d.pages.add(p);
+    await enqueue(this.d, 'page', [p.id]);
     return p;
   }
 
@@ -168,6 +171,7 @@ export class PageRepo {
         version: cur.version + 1,
       } as AnyPage);
     });
+    await enqueue(this.d, 'page', [id]);
   }
 
   /** Copia la página (sin subpáginas) junto a la original, con bloques de id nuevo. */
@@ -194,6 +198,7 @@ export class PageRepo {
       }
     }
     await this.d.pages.add(copy);
+    await enqueue(this.d, 'page', [copy.id]);
     return copy;
   }
 
@@ -202,7 +207,7 @@ export class PageRepo {
    * así la sincronización puede propagarlo). Devuelve los ids eliminados.
    */
   async remove(id: string): Promise<string[]> {
-    return this.d.transaction('rw', this.d.pages, async () => {
+    const removed = await this.d.transaction('rw', this.d.pages, async () => {
       const all = await this.d.pages.toArray();
       const ids = [id, ...descendantsOf(all, id).map((p) => p.id)];
       const t = nowIso();
@@ -212,13 +217,18 @@ export class PageRepo {
       }
       return ids;
     });
+    await enqueue(this.d, 'page', removed);
+    return removed;
   }
 
   /** Crea páginas de ejemplo la primera vez que se abre la app. */
   async seedIfEmpty(): Promise<void> {
-    await this.d.transaction('rw', this.d.pages, async () => {
+    await this.d.transaction('rw', this.d.pages, this.d.meta, async () => {
       if ((await this.d.pages.count()) > 0) return;
-      for (const p of samplePages()) await this.d.pages.add(p);
+      const sample = samplePages();
+      for (const p of sample) await this.d.pages.add(p);
+      // Se recuerdan: al entrar a una cuenta con notas, las de ejemplo sin tocar se quitan.
+      await this.d.meta.put({ key: 'seedIds', value: sample.map((p) => p.id) });
     });
   }
 }

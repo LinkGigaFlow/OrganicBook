@@ -2,6 +2,7 @@ import type { AnyPage } from '@cuaderno/shared';
 import { IconOrbit, IconPlus, IconSearch } from '../components/ui/icons';
 import { childrenOf, searchPages } from '../lib/pages';
 import { createOrganicAndOpen, createPageAndOpen } from './actions';
+import { SyncFooter } from '../features/sync/SyncFooter';
 import { useAppStore } from './store';
 
 type RowProps = { page: AnyPage; depth: number; hasKids: boolean; current: boolean };
@@ -107,7 +108,7 @@ export function Sidebar({ pages, currentId }: { pages: AnyPage[]; currentId: str
           <Tree pages={pages} currentId={currentId} />
         )}
       </nav>
-      <div className="side-foot">Tus notas se guardan en este dispositivo</div>
+      <SyncFooter />
     </aside>
   );
 }

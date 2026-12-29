@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { db, type CuadernoDB } from './db';
+import { enqueue } from './sync/outbox';
 import { uid } from './text';
 
 /** Lado mayor máximo de una imagen guardada. */
@@ -66,12 +67,35 @@ export class FileRepo {
       size: blob.size,
       createdAt: new Date().toISOString(),
     });
+    await enqueue(this.d, 'file', [id]);
     return id;
   }
 
+  /** El archivo local; si no está (viene de otro dispositivo) se descarga del servidor. */
   async get(id: string): Promise<Blob | undefined> {
-    return (await this.d.files.get(id))?.blob;
+    const local = (await this.d.files.get(id))?.blob;
+    if (local || !remoteFetcher) return local;
+    try {
+      const blob = await remoteFetcher(id);
+      if (!blob) return undefined;
+      await this.d.files.put({
+        id,
+        blob,
+        mime: blob.type || 'application/octet-stream',
+        size: blob.size,
+        createdAt: new Date().toISOString(),
+      });
+      return blob;
+    } catch {
+      return undefined;
+    }
   }
+}
+
+/** Descarga de archivos del servidor (la registra la sincronización al iniciar sesión). */
+let remoteFetcher: ((id: string) => Promise<Blob | undefined>) | null = null;
+export function setRemoteFileFetcher(fn: typeof remoteFetcher) {
+  remoteFetcher = fn;
 }
 
 export const files = new FileRepo();
