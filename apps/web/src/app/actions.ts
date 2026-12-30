@@ -25,6 +25,13 @@ export async function createOrganicAndOpen(parentId: string | null): Promise<str
   return p.id;
 }
 
+/** Abre (o crea) la hoja del Diario de un día. */
+export async function openDayPage(key: string): Promise<void> {
+  await flushPending();
+  const id = await pages.openDay(key);
+  useAppStore.getState().openPage(id);
+}
+
 /** Crea una subpágina sin abrirla (para el bloque "Subpágina"). */
 export async function createSubpage(parentId: string): Promise<string> {
   const p = await pages.create(parentId);
@@ -43,6 +50,11 @@ export async function deleteAndNavigate(id: string): Promise<void> {
   await flushPending();
   const target = await db.pages.get(id);
   const removed = new Set(await pages.remove(id));
+  // Al eliminar la hoja de un día se vuelve al calendario.
+  if (target?.kind === 'page' && target.day) {
+    useAppStore.getState().openView('diario');
+    return;
+  }
   const all = await db.pages.toArray();
   const parent = target?.parentId
     ? all.find((p) => p.id === target.parentId && !p.deletedAt)

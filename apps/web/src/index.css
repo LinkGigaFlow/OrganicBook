@@ -1630,6 +1630,15 @@
     background: var(--line);
     transition: width 0.2s;
   }
+  @media (pointer: coarse) {
+    .dots button {
+      width: 44px;
+      height: 44px;
+    }
+    .rtitle {
+      min-height: 44px;
+    }
+  }
   .dots button.c::after {
     border-radius: 2px;
     transform: rotate(45deg);
@@ -2076,7 +2085,10 @@
       height: 44px;
     }
     .dtools .sw {
-      width: 36px;
+      width: 44px;
+    }
+    .dtools input[type='range'] {
+      height: 44px;
     }
     .mtools button {
       min-width: 44px;
@@ -2087,7 +2099,7 @@
       min-height: 44px;
     }
     .dots button {
-      width: 32px;
+      width: 44px;
       height: 44px;
     }
     .vbub select,
@@ -2294,13 +2306,601 @@
     }
   }
   @media (max-width: 420px) {
-    #crumbs .crumb:not(:last-child) {
+    #crumbs .crumb:not(:last-child):not(.dcal) {
+      display: none;
+    }
+    /* En el celular la hoja de un día muestra solo 📅 para volver al calendario. */
+    #crumbs .dcal button {
+      min-width: 44px;
+      justify-content: center;
+    }
+    #crumbs .dcal .dcal-t {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+    #crumbs .dcal + .crumb .sl {
       display: none;
     }
     #crumbs .crumb:last-child .sl {
       display: none;
     }
   }
+  /* ---------- menús fijos: Diario y tareas diarias ---------- */
+  .special {
+    display: flex;
+    flex-direction: column;
+    border-top: 1px solid var(--line);
+    margin-top: 6px;
+    padding-top: 6px;
+  }
+  .special .newp[aria-current='page'] {
+    background: var(--hover);
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .special .badge {
+    margin-left: auto;
+    font-size: 12px;
+    font-weight: 600;
+    background: color-mix(in srgb, var(--ac) 14%, transparent);
+    color: var(--ac);
+    border-radius: 10px;
+    padding: 2px 8px;
+  }
+  .hint {
+    color: var(--mute);
+    font-size: 14px;
+    margin: 8px 0;
+  }
+
+  /* ---------- Diario: calendario ---------- */
+  .cal {
+    width: 100%;
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 24px clamp(14px, 4vw, 48px) calc(40px + env(safe-area-inset-bottom));
+  }
+  .cal-head {
+    display: flex;
+    align-items: center;
+    gap: 6px 16px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  .cal-head h1 {
+    margin: 0;
+    font-size: clamp(26px, 4vw, 36px);
+    line-height: 1.1;
+  }
+  .cal-count {
+    color: var(--mute);
+    font-size: 14px;
+  }
+  .cal-nav {
+    margin-left: auto;
+    display: flex;
+    gap: 6px;
+  }
+  .cal-nav .btn {
+    padding: 8px 12px;
+  }
+  .cal-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .cal-row {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .cal-row.wd span {
+    text-align: center;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--mute);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .cal-day {
+    min-height: 96px;
+    border-radius: 12px;
+    background: var(--hover);
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    text-align: left;
+    color: var(--ink);
+    border: 2px solid transparent;
+    transition:
+      border-color 0.12s,
+      transform 0.12s;
+    min-width: 0;
+  }
+  .cal-day:hover {
+    border-color: color-mix(in srgb, var(--ac) 45%, transparent);
+  }
+  .cal-day:active {
+    transform: scale(0.97);
+  }
+  .cal-day.out {
+    opacity: 0.4;
+  }
+  .cal-day .n {
+    font-weight: 700;
+    font-size: 15px;
+    width: 30px;
+    height: 30px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+  }
+  .cal-day.today .n {
+    background: var(--ac);
+    color: #fff;
+  }
+  .cal-day.has {
+    background: color-mix(in srgb, var(--ac) 10%, var(--hover));
+  }
+  .cal-day .pv {
+    display: flex;
+    gap: 6px;
+    align-items: flex-start;
+    font-size: 12.5px;
+    line-height: 1.3;
+    color: var(--mute);
+    min-width: 0;
+    width: 100%;
+  }
+  .cal-day .pv i {
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ac);
+    margin-top: 4px;
+  }
+  .cal-day .pv span {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+  .cal-hint {
+    margin-top: 14px;
+  }
+  @media (max-width: 700px) {
+    .cal-row,
+    .cal-grid {
+      gap: 4px;
+    }
+    .cal-day {
+      min-height: 54px;
+      padding: 4px;
+      align-items: center;
+      border-radius: 10px;
+    }
+    .cal-day .pv span {
+      display: none;
+    }
+    .cal-day .pv {
+      justify-content: center;
+    }
+    .cal-day .pv i {
+      margin: 0;
+    }
+  }
+
+  /* ---------- tareas diarias ---------- */
+  .dailies {
+    width: 100%;
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 24px clamp(16px, 5vw, 48px) calc(40px + env(safe-area-inset-bottom));
+  }
+  .dl-head h1 {
+    margin: 0;
+    font-size: clamp(28px, 4.4vw, 40px);
+  }
+  .dl-date {
+    margin: 2px 0 12px;
+    color: var(--mute);
+  }
+  .dl-progress {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--mute);
+  }
+  .dl-progress .bar {
+    flex: 1;
+    height: 8px;
+    border-radius: 6px;
+    background: var(--hover);
+    overflow: hidden;
+  }
+  .dl-progress .bar i {
+    display: block;
+    height: 100%;
+    background: var(--ac);
+    border-radius: inherit;
+    transition: width 0.25s ease;
+  }
+  .dl-banner {
+    margin: 16px 0 4px;
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--ac) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--ac) 35%, transparent);
+    line-height: 1.45;
+  }
+  .dl-banner .dl-time {
+    display: block;
+    margin-top: 10px;
+  }
+  .dl-done {
+    margin: 16px 0 0;
+    font-weight: 600;
+    color: var(--ac);
+  }
+  .dl-list {
+    list-style: none;
+    padding: 0;
+    margin: 18px 0 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .dl-list li {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    border-radius: 10px;
+    min-height: 48px;
+  }
+  .dl-list li:hover {
+    background: var(--hover);
+  }
+  .dl-ck {
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    flex: none;
+    cursor: pointer;
+  }
+  .dl-ck input {
+    width: 24px;
+    height: 24px;
+    accent-color: var(--ac);
+    cursor: pointer;
+  }
+  .dl-text {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 17px;
+    color: var(--ink);
+    padding: 10px 4px;
+    border-radius: 8px;
+    outline: none;
+  }
+  .dl-text:focus {
+    background: var(--bg);
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ac) 50%, transparent);
+  }
+  .dl-list li.done .dl-text {
+    text-decoration: line-through;
+    color: var(--mute);
+  }
+  .dl-del {
+    width: 44px;
+    height: 44px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    color: var(--mute);
+    opacity: 0;
+    border-radius: 10px;
+  }
+  .dl-list li:hover .dl-del,
+  .dl-del:focus-visible {
+    opacity: 1;
+  }
+  .dl-del:hover {
+    color: var(--ink);
+  }
+  @media (pointer: coarse) {
+    .dl-del {
+      opacity: 0.7;
+    }
+  }
+  .dl-add {
+    display: flex;
+    gap: 8px;
+    margin: 6px 0 26px;
+  }
+  .dl-add input {
+    flex: 1;
+    min-width: 0;
+    min-height: 46px;
+    padding: 0 14px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--ink);
+    font: inherit;
+    font-size: 16px;
+  }
+  .dl-add input:focus {
+    outline: none;
+    border-color: var(--ac);
+  }
+  .btn.pri {
+    background: var(--ac);
+    color: #fff;
+  }
+  .btn:disabled {
+    opacity: 0.45;
+  }
+  .dl-settings {
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 16px;
+  }
+  .dl-settings h2 {
+    margin: 0 0 10px;
+    font-size: 17px;
+  }
+  .dl-row {
+    display: flex;
+    align-items: center;
+    gap: 8px 14px;
+    flex-wrap: wrap;
+    margin: 8px 0;
+  }
+  .dl-row > span {
+    min-width: 96px;
+    color: var(--mute);
+    font-size: 14px;
+  }
+  .dl-time {
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--ink);
+    font: inherit;
+    font-size: 16px;
+  }
+
+  /* ---------- centro del cuaderno orgánico: un solo marco ---------- */
+  .cframe {
+    position: relative;
+    width: 100%;
+    container-type: inline-size;
+    overflow: hidden;
+  }
+  .cimg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    background: #ddd;
+  }
+  .cdim {
+    position: absolute;
+    inset: 0;
+    background: #000;
+    pointer-events: none;
+  }
+  .cframe .cstrokes {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: none;
+  }
+  .ctxt,
+  .ctxt-ed {
+    position: absolute;
+    transform: translate(-50%, -50%) rotate(-2deg);
+    max-width: 88%;
+    font-family: var(--ofont);
+    font-weight: 700;
+    line-height: 1.05;
+    color: var(--oink);
+    text-align: center;
+    overflow-wrap: anywhere;
+    width: max-content;
+  }
+  .ctxt-ed .ctxt {
+    position: static;
+    transform: none;
+    max-width: none;
+    font-size: inherit;
+    outline: none;
+    min-width: 2ch;
+    padding: 2px 6px;
+    border-radius: 6px;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--oink) 45%, transparent);
+  }
+  .ctxt-ed .ctxt:empty::before {
+    content: attr(data-ph);
+    opacity: 0.55;
+  }
+  .cframe.img .ctxt {
+    text-shadow:
+      0 1px 2px rgba(0, 0, 0, 0.45),
+      0 2px 14px rgba(0, 0, 0, 0.4);
+  }
+  .tmove {
+    position: absolute;
+    left: -50px;
+    top: 50%;
+    transform: translateY(-50%) rotate(2deg);
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--oink);
+    color: var(--obg);
+    cursor: grab;
+    touch-action: none;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+  }
+  .tmove:active {
+    cursor: grabbing;
+  }
+  .tmove .ico {
+    width: 20px;
+    height: 20px;
+  }
+  .cprev {
+    border-radius: 14px;
+    background: var(--obg);
+    margin: 0 auto 12px;
+    box-shadow: inset 0 0 0 1px rgba(128, 128, 128, 0.25);
+  }
+  .cprev.editing {
+    overflow: visible;
+  }
+  .ocenter.c-sheet {
+    padding: 0;
+  }
+  .ocenter.c-postal {
+    padding: 0;
+    display: block;
+  }
+  .ocenter.c-postal:hover,
+  .ocenter.c-knob:hover {
+    background-color: transparent;
+  }
+  .postcard {
+    margin: 0;
+    padding: 10px 10px 24px;
+    background: #fffdf7;
+    box-shadow: 0 16px 34px rgba(0, 0, 0, 0.38);
+    transform: rotate(-2deg);
+    transition: transform 0.18s ease;
+  }
+  .ocenter.c-postal:hover .postcard {
+    transform: rotate(0) scale(1.02);
+  }
+  .ocenter.c-knob {
+    /* Botón chico (con zona táctil de 44 px): no tapa el texto escrito sobre la foto. */
+    padding: 0;
+    border-radius: 50%;
+    border: 2.5px solid var(--oink);
+    background: transparent;
+    box-shadow:
+      0 0 0 2px rgba(0, 0, 0, 0.25),
+      0 4px 12px rgba(0, 0, 0, 0.3);
+  }
+  .ocenter.c-knob::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+    border-radius: 50%;
+  }
+  .knob-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--oink);
+  }
+  .obgframe {
+    position: absolute;
+    z-index: 0;
+    pointer-events: none;
+  }
+  .obgframe .cframe {
+    height: 100%;
+  }
+
+  /* ---------- tarjetas: postal (imagen) y hoja de cuaderno (lápiz) ---------- */
+  .onote.k-img {
+    background: #fffdf7;
+    border-radius: 2px;
+    padding: 8px 8px 0;
+    gap: 0;
+  }
+  .onote.k-img::before {
+    display: none;
+  }
+  .onote.k-img .thumb {
+    border-radius: 0;
+    background: #d9d4c7;
+  }
+  .pcap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    flex: none;
+    font-family: var(--ofont);
+    font-size: 19px;
+    color: #3a3a3a;
+  }
+  .pcap b {
+    flex: 1;
+    min-width: 0;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .onote.k-draw {
+    /* Hoja de cuaderno con renglones, en el color elegido (por defecto, papel). */
+    background-color: var(--nc);
+    background-image: repeating-linear-gradient(
+      transparent 0 21px,
+      rgba(59, 91, 219, 0.13) 21px 22px
+    );
+    border-radius: 3px;
+    padding-top: 20px;
+  }
+  .onote.k-draw::before {
+    /* Anillos de espiral arriba. */
+    top: 5px;
+    left: 10px;
+    right: 10px;
+    width: auto;
+    height: 9px;
+    transform: none;
+    background: radial-gradient(circle, rgba(0, 0, 0, 0.32) 3px, transparent 3.5px) 0 0 / 16px 9px
+      repeat-x;
+  }
+  .onote.k-draw .thumb {
+    background: transparent;
+    color: #2f4ba0;
+  }
+  @media (max-width: 600px) {
+    .pcap {
+      font-size: 15px;
+      height: 26px;
+    }
+    .onote.k-img {
+      padding: 6px 6px 0;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     * {
       transition: none !important;

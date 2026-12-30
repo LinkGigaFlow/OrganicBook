@@ -1,5 +1,5 @@
 import type { AnyPage } from '@cuaderno/shared';
-import { IconOrbit, IconPlus, IconSearch } from '../components/ui/icons';
+import { IconCalendar, IconOrbit, IconPlus, IconSearch, IconTodo } from '../components/ui/icons';
 import { childrenOf, searchPages } from '../lib/pages';
 import { createOrganicAndOpen, createPageAndOpen } from './actions';
 import { SyncFooter } from '../features/sync/SyncFooter';
@@ -66,6 +66,42 @@ function Tree({ pages, currentId }: { pages: AnyPage[]; currentId: string | null
   return <>{rows}</>;
 }
 
+/** Menús fijos: el Diario (calendario) y las tareas diarias. */
+function SpecialNav({ pages }: { pages: AnyPage[] }) {
+  const view = useAppStore((s) => s.view);
+  const openView = useAppStore((s) => s.openView);
+  const dailies = pages.find((p) => p.kind === 'dailies');
+  const tasks = dailies?.kind === 'dailies' ? dailies.tasks : [];
+  const done = tasks.filter((t) => t.done).length;
+  return (
+    <nav className="special" aria-label="Secciones">
+      <button
+        type="button"
+        className="newp"
+        aria-current={view === 'diario' ? 'page' : undefined}
+        onClick={() => openView('diario')}
+      >
+        <IconCalendar />
+        Diario
+      </button>
+      <button
+        type="button"
+        className="newp"
+        aria-current={view === 'dailies' ? 'page' : undefined}
+        onClick={() => openView('dailies')}
+      >
+        <IconTodo />
+        Tareas diarias
+        {tasks.length ? (
+          <span className="badge" aria-label={`${done} de ${tasks.length} hechas`}>
+            {done}/{tasks.length}
+          </span>
+        ) : null}
+      </button>
+    </nav>
+  );
+}
+
 export function Sidebar({ pages, currentId }: { pages: AnyPage[]; currentId: string | null }) {
   const query = useAppStore((s) => s.query);
   const setQuery = useAppStore((s) => s.setQuery);
@@ -94,6 +130,7 @@ export function Sidebar({ pages, currentId }: { pages: AnyPage[]; currentId: str
         <IconOrbit />
         Nuevo cuaderno orgánico
       </button>
+      <SpecialNav pages={pages} />
       <div className="cap-l">{results ? 'Resultados' : 'Páginas'}</div>
       <nav id="tree" aria-label="Árbol de páginas">
         {results ? (

@@ -149,6 +149,17 @@ export function mergePages(
         local.notes as unknown as Item[],
         server.notes as unknown as Item[],
       );
+    } else if (local.kind === 'dailies' && server.kind === 'dailies' && base.kind === 'dailies') {
+      // Tareas: por id (marcar en un dispositivo y agregar en otro no choca).
+      out.tasks = mergeList(
+        base.tasks as unknown as Item[],
+        local.tasks as unknown as Item[],
+        server.tasks as unknown as Item[],
+      );
+      out.resetAt = merge3(base.resetAt, local.resetAt, server.resetAt);
+      out.resetMode = merge3(base.resetMode, local.resetMode, server.resetMode);
+      // El reinicio más reciente vale para los dos.
+      out.lastReset = local.lastReset > server.lastReset ? local.lastReset : server.lastReset;
     }
     out.updatedAt = local.updatedAt > server.updatedAt ? local.updatedAt : server.updatedAt;
     out.version = Math.max(local.version, server.version) + 1;
@@ -157,6 +168,13 @@ export function mergePages(
     if (!(e instanceof Conflict)) throw e;
     const localWins = local.updatedAt >= server.updatedAt;
     const winner = localWins ? local : server;
+    // Las tareas diarias son una lista de todos los días: gana la más reciente, sin copias.
+    if (winner.kind === 'dailies') {
+      return {
+        doc: { ...winner, version: Math.max(local.version, server.version) + 1 } as AnyPage,
+        conflict: false,
+      };
+    }
     return {
       doc: { ...winner, version: Math.max(local.version, server.version) + 1 } as AnyPage,
       conflict: true,

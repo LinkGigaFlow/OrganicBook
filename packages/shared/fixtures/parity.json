@@ -237,6 +237,32 @@
         "notes": []
       },
       "out": "# 🌀 Viaje\n\n"
+    },
+    {
+      "name": "tareas diarias",
+      "page": {
+        "kind": "dailies",
+        "icon": "✅",
+        "title": "Tareas diarias",
+        "tasks": [
+          {
+            "id": "a",
+            "text": "Estudiar",
+            "done": true
+          },
+          {
+            "id": "b",
+            "text": "  Lavar\nla   loza ",
+            "done": false
+          },
+          {
+            "id": "c",
+            "text": "   ",
+            "done": true
+          }
+        ]
+      },
+      "out": "# ✅ Tareas diarias\n\n- [x] Estudiar\n- [ ] Lavar la loza\n"
     }
   ]
 }

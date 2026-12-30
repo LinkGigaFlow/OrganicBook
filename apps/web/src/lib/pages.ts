@@ -1,5 +1,7 @@
-import type { AnyPage, Block, OrganicPage, Page } from '@cuaderno/shared';
-import { organicInit } from '../features/organic/model';
+import type { AnyPage, Block, DailiesPage, OrganicPage, Page } from '@cuaderno/shared';
+import { normalizeCenter, organicInit } from '../features/organic/model';
+import { DAILIES_ID } from './dailies';
+import { dayId, dayTitle } from './diary';
 import { db, type CuadernoDB } from './db';
 import { settleJournal } from './journal';
 import { enqueue } from './sync/outbox';
@@ -29,10 +31,24 @@ export const emptyParagraph = (): Block => ({ id: uid(), type: 'p', html: '' });
 /** Páginas visibles (no eliminadas). */
 export const isAlive = (p: AnyPage) => !p.deletedAt;
 
+/**
+ * ¿Va en el árbol de la barra lateral? Las hojas del Diario y las tareas diarias tienen su
+ * propio menú (calendario y lista), no aparecen como páginas.
+ */
+export const inTree = (p: AnyPage) =>
+  isAlive(p) && p.kind !== 'dailies' && !(p.kind === 'page' && p.day);
+
+/** Hojas del Diario vivas, por fecha `AAAA-MM-DD`. */
+export function diaryDays(pages: AnyPage[]): Map<string, Page> {
+  const out = new Map<string, Page>();
+  for (const p of pages) if (p.kind === 'page' && p.day && isAlive(p)) out.set(p.day, p);
+  return out;
+}
+
 /** Hijas directas de `parentId`, en orden de creación. */
 export function childrenOf(pages: AnyPage[], parentId: string | null): AnyPage[] {
   return pages
-    .filter((p) => isAlive(p) && p.parentId === parentId)
+    .filter((p) => inTree(p) && p.parentId === parentId)
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
 }
 
@@ -90,18 +106,19 @@ function blocksText(blocks: Block[] | undefined): string {
 /** Todo el texto buscable de una página: título, bloques, notas orgánicas y código LaTeX. */
 export function pageText(p: AnyPage): string {
   if (p.kind === 'page') return `${p.title} ${blocksText(p.blocks)}`;
-  const c = p.center;
+  if (p.kind === 'dailies') return `${p.title} ${p.tasks.map((t) => t.text).join(' ')}`;
+  const c = normalizeCenter(p.center);
   const notes = p.notes
     .map((n) => `${n.title} ${n.text ?? ''} ${strip(n.cap)} ${blocksText(n.blocks)}`)
     .join(' ');
-  return `${p.title} ${strip(c.html)} ${strip(c.cap)} ${notes}`;
+  return `${p.title} ${strip(c.html)} ${notes}`;
 }
 
 /** Páginas cuyo título o contenido contiene la búsqueda (sin tildes ni mayúsculas). */
 export function searchPages(pages: AnyPage[], query: string): AnyPage[] {
   const q = norm(query.trim());
   if (!q) return [];
-  return pages.filter((p) => isAlive(p) && norm(pageText(p)).includes(q));
+  return pages.filter((p) => isAlive(p) && p.kind !== 'dailies' && norm(pageText(p)).includes(q));
 }
 
 export function newPage(parentId: string | null, init: Partial<Page> = {}): Page {
@@ -138,7 +155,10 @@ export function newOrganicPage(
   };
 }
 
-type PagePatch = Partial<Omit<Page, 'id' | 'kind'>> | Partial<Omit<OrganicPage, 'id' | 'kind'>>;
+type PagePatch =
+  | Partial<Omit<Page, 'id' | 'kind'>>
+  | Partial<Omit<OrganicPage, 'id' | 'kind'>>
+  | Partial<Omit<DailiesPage, 'id' | 'kind'>>;
 
 export class PageRepo {
   constructor(private readonly d: CuadernoDB = db) {}
@@ -181,16 +201,18 @@ export class PageRepo {
   /** Copia la página (sin subpáginas) junto a la original, con bloques de id nuevo. */
   async duplicate(id: string): Promise<AnyPage | undefined> {
     const src = await this.d.pages.get(id);
-    if (!src || src.deletedAt) return undefined;
+    if (!src || src.deletedAt || src.kind === 'dailies') return undefined;
     const t = nowIso();
     const copy = structuredClone(src) as AnyPage;
+    // La copia de una hoja del Diario es una página normal (cada día tiene una sola hoja).
+    if (copy.kind === 'page') delete copy.day;
     copy.id = uid();
     copy.title = `${src.title || 'Sin título'} (copia)`;
     copy.createdAt = t;
     copy.updatedAt = t;
     copy.version = 1;
     if (copy.kind === 'page') copy.blocks.forEach((b) => (b.id = uid()));
-    else {
+    else if (copy.kind === 'organic') {
       // Las notas sueltas usan su propio id como grupo; los montones conservan su grupo.
       const ids = new Map(copy.notes.map((n) => [n.id, uid()]));
       const groups = new Map<string, string>();
@@ -223,6 +245,70 @@ export class PageRepo {
     });
     await enqueue(this.d, 'page', removed);
     return removed;
+  }
+
+  /**
+   * Hoja del Diario de un día: la crea si no existe (o la recupera si se había eliminado).
+   * El id depende de la fecha, así dos dispositivos escriben en la misma hoja.
+   */
+  async openDay(key: string): Promise<string> {
+    const id = dayId(key);
+    const created = await this.d.transaction('rw', this.d.pages, async () => {
+      const cur = await this.d.pages.get(id);
+      if (cur && !cur.deletedAt) return false;
+      const t = nowIso();
+      const fresh = newPage(null, { id, day: key, title: dayTitle(key), icon: '📅' });
+      await this.d.pages.put(
+        cur
+          ? { ...fresh, createdAt: cur.createdAt, updatedAt: t, version: cur.version + 1 }
+          : fresh,
+      );
+      return true;
+    });
+    if (created) await enqueue(this.d, 'page', [id]);
+    return id;
+  }
+
+  /** Tareas diarias: las crea vacías la primera vez. */
+  async ensureDailies(): Promise<DailiesPage> {
+    const { page, created } = await this.d.transaction('rw', this.d.pages, async () => {
+      const cur = await this.d.pages.get(DAILIES_ID);
+      if (cur && cur.kind === 'dailies' && !cur.deletedAt) return { page: cur, created: false };
+      const t = nowIso();
+      const p: DailiesPage = {
+        id: DAILIES_ID,
+        parentId: null,
+        title: 'Tareas diarias',
+        icon: '✅',
+        createdAt: cur?.createdAt ?? t,
+        updatedAt: t,
+        version: (cur?.version ?? 0) + 1,
+        kind: 'dailies',
+        tasks: [],
+        resetAt: null,
+        resetMode: 'uncheck',
+        lastReset: t,
+      };
+      await this.d.pages.put(p);
+      return { page: p, created: true };
+    });
+    if (created) await enqueue(this.d, 'page', [page.id]);
+    return page;
+  }
+
+  /**
+   * La página de ejemplo "Diario" de versiones anteriores se quita si nadie la tocó: ahora el
+   * Diario es un calendario con su propio menú.
+   */
+  async retireSampleDiary(): Promise<void> {
+    const seed = (await this.d.meta.get('seedIds'))?.value as string[] | undefined;
+    if (!seed?.length) return;
+    const all = await this.d.pages.bulkGet(seed);
+    const old = all.find(
+      (p) =>
+        p && p.kind === 'page' && !p.deletedAt && !p.day && p.title === 'Diario' && p.version === 1,
+    );
+    if (old) await this.remove(old.id);
   }
 
   /** Crea páginas de ejemplo la primera vez que se abre la app. */
@@ -310,16 +396,5 @@ function samplePages(): Page[] {
     B({ type: 'link', pageId: ideas.id }),
     B({ type: 'p', html: '' }),
   ];
-  const diary = newPage(null, {
-    title: 'Diario',
-    icon: '📅',
-    createdAt: at(3),
-    updatedAt: at(3),
-    blocks: [
-      B({ type: 'h2', html: 'Hoy' }),
-      B({ type: 'bullet', html: 'Probar los atajos de Markdown' }),
-      B({ type: 'p', html: '' }),
-    ],
-  });
-  return [welcome, projects, ideas, diary];
+  return [welcome, projects, ideas];
 }

@@ -70,7 +70,7 @@ cuaderno/
 
 ## Modelo de datos
 
-Cada página es un documento JSON con versión; hay dos tipos, `page` (bloques) y `organic` (tablero). Las imágenes y audios se guardan como archivos aparte y el documento solo guarda su `fileId`, nunca el contenido en base64.
+Cada página es un documento JSON con versión; hay tres tipos: `page` (bloques), `organic` (tablero) y `dailies` (tareas diarias, una sola por cuenta). Las imágenes y audios se guardan como archivos aparte y el documento solo guarda su `fileId`, nunca el contenido en base64.
 
 ```ts
 // Coordenadas lógicas de dibujo: ancho fijo 1000, alto = h. Punto = [x, y, presión 0..1]
@@ -88,14 +88,16 @@ type Block =
 
 type PageBase = { id: string; parentId: string | null; title: string; icon: string;
                   createdAt: string; updatedAt: string; version: number; deletedAt?: string };
-type Page = PageBase & { kind: 'page'; blocks: Block[] };
+type Page = PageBase & { kind: 'page'; blocks: Block[];
+                         day?: string };  // hoja del Diario: 'AAAA-MM-DD', id = 'dia-AAAA-MM-DD'
 
+// Centro: un solo marco de ancho lógico 1000 × h (h sigue la proporción de la foto).
+// Imagen, trazos y texto usan las coordenadas del marco, así se mueven y escalan juntos.
 type Center = {
-  mode: 'text' | 'draw' | 'image';
-  html: string;                         // modo texto
-  strokes: Stroke[]; h: number;         // modo lápiz
-  fileId?: string; imgMode: 'postal' | 'fondo'; cap: string;   // modo imagen
-  bgFileId?: string; bgScope: 'hoja' | 'tablero'; bgDim: number; // fondo de la hoja (texto/lápiz), bgDim 0..0.75
+  html: string; tx: number; ty: number; ts: 's' | 'm' | 'l'; // texto sin fondo; posición 0..1 en el marco
+  strokes: Stroke[]; h: number;                              // lápiz
+  fileId?: string; imgMode: 'postal' | 'fondo'; bgDim: number; // imagen; bgDim 0..0.75 (solo fondo)
+  // Campos antiguos (mode, cap, bgFileId, bgScope): se convierten al leer y se quitan al editar.
 };
 
 type Note = {
@@ -113,6 +115,12 @@ type Note = {
 type OrganicStyle = { bg: 'pizarra' | 'corcho' | 'papel' | 'noche' | 'menta'; ink: string;
                       font: 'mano' | 'marcador' | 'limpia' };
 type OrganicPage = PageBase & { kind: 'organic'; center: Center; notes: Note[]; style: OrganicStyle };
+
+type DailyTask = { id: string; text: string /* texto plano */; done: boolean };
+type DailiesPage = PageBase & { kind: 'dailies'; tasks: DailyTask[];   // id fijo 'tareas-diarias'
+  resetAt: string | null;            // 'HH:MM' local; null = el usuario aún no elige hora
+  resetMode: 'uncheck' | 'clear';    // desmarcar o vaciar la lista
+  lastReset: string };               // ISO del último reinicio
 
 type Settings = { skin: 'auto' | 'light' | 'dark' | 'sepia'; accent: string; font: 'sans' | 'serif' | 'mono';
                   size: 's' | 'm' | 'l'; width: 'normal' | 'wide'; lang: 'es-CL' | 'es-ES' | 'es-MX' | 'en-US';
@@ -149,6 +157,22 @@ El editor de páginas funciona como Notion: bloques que se crean escribiendo Mar
 
 Plantillas LaTeX incluidas: fórmula cuadrática, matriz 2×2, sistema de ecuaciones, pasos alineados, derivada, integral definida, límite, sumatoria, probabilidad condicional y química (`\ce{2H2 + O2 -> 2H2O}`).
 
+## Diario y tareas diarias
+
+**Diario (calendario)**
+
+- Menú fijo "Diario" en la barra lateral (fuera del árbol de páginas). Muestra un calendario mensual que empieza en lunes, con "Hoy", mes anterior y siguiente, y cuántos días tienen algo escrito.
+- Cada día con contenido se marca y muestra el comienzo de lo escrito (en celular, solo un punto). Hoy se destaca.
+- Tocar un día abre su hoja: una página normal (texto, listas, tareas, imágenes, dibujos, voz, LaTeX) titulada "Martes 29 de diciembre de 2026". La ruta empieza con "📅 Diario" para volver al calendario.
+- La hoja de cada día tiene un id fijo (`dia-AAAA-MM-DD`): abrir el mismo día en dos dispositivos sin conexión no crea dos hojas.
+
+**Tareas diarias**
+
+- Menú fijo "Tareas diarias" con un contador (hechas/total). Lista sin números de tareas con casilla: agregar, marcar, editar el texto y quitar. Barra de progreso y aviso "¡Todo listo por hoy!".
+- La lista se reinicia cada día a la hora que elige el usuario. Mientras no haya hora elegida se muestra un aviso pidiéndola. Al reiniciar se puede "Desmarcar tareas" (se mantienen) o "Borrar la lista" (pide confirmación al hacerlo a mano). Botón "Reiniciar ahora".
+- El reinicio se revisa al abrir la app, cada minuto y al volver a la pestaña; si pasaron varios días, se reinicia una sola vez.
+- Se sincroniza como una página más: las tareas se combinan por id y nunca se crea una copia en conflicto.
+
 ## Cuaderno orgánico
 
 El cuaderno orgánico es un tablero con un tema central y notas tipo post-it alrededor, que el usuario mueve libremente, apila en montones y recorre como un cuaderno. Sirve para asociar notas a un concepto o evento con un estilo menos sobrio.
@@ -157,14 +181,17 @@ El cuaderno orgánico es un tablero con un tema central y notas tipo post-it alr
 
 - El centro queda fijo en la mitad del tablero. Cada nota (o montón) se une al centro con una línea curva en el color de tinta, terminada en un punto.
 - Proporciones: tablero de alto = 62 % del ancho (entre 560 y 900 px) en pantallas anchas, y 1,5 veces el ancho en celular. Tarjeta de 17 % del ancho (entre 112 y 200 px), alto = 0,88 × ancho. Centro de 38 % del ancho (máx. 440 px; 60 % en celular).
+- Cada tipo tiene su aspecto: Nota, LaTeX y Voz son post-its; Lápiz es una hoja de cuaderno con renglones y anillos de espiral (nace en color papel); Imagen es una postal blanca con la foto y el título abajo.
 - Tarjetas: color post-it, cinta adhesiva arriba, leve rotación fija por nota (–3° a 3°), icono del tipo, título en la letra del cuaderno y número de orden. Vista previa según el tipo: texto (5 líneas), fórmula renderizada, onda de audio + duración + transcripción, miniatura del dibujo o foto.
 - Botón "+" en la esquina y barra inferior: Nota, LaTeX, Voz, Lápiz, Imagen y Estilo. Arrastrar imágenes sobre el tablero crea notas de imagen.
 - Las notas nuevas se ubican en el primer espacio libre de un anillo de posiciones: primero las cuatro esquinas, luego arriba, abajo, izquierda y derecha. "Reacomodar en círculo" las reparte de nuevo.
 
 **Centro**
 
-- Tres modos: Texto (letra grande manuscrita, levemente rotada), Lápiz (lienzo) o Imagen (como postal con borde blanco y texto, o de fondo de todo el tablero).
-- En modo Texto o Lápiz se puede poner una imagen de fondo: "Solo la hoja" (tarjeta con la imagen y el texto encima, con sombra) o "Todo el tablero", con un deslizador para oscurecerla (0–75 %, por defecto 25 %). En modo Lápiz se dibuja sobre la foto y la miniatura respeta la posición real de los trazos.
+- Un solo editor con tres pestañas que se combinan: Imagen, Lápiz y Texto. Se elige una foto, se puede escribir con el lápiz encima y dejar un texto aparte.
+- El texto es un recuadro sin fondo (no post-it), en letra manuscrita levemente rotada, en tres tamaños; se mueve con un asa (o flechas) para no tapar lo importante de la foto, y "Centrar" lo devuelve al medio. Sobre una foto lleva una sombra suave para leerse.
+- Imagen "Postal en el centro": la foto con borde blanco, como postal. "Todo el tablero": la foto cubre el tablero, con un deslizador para oscurecerla (0–75 %, por defecto 25 %), y el centro queda como un botón chico para abrir el editor.
+- Foto, trazos y texto están anclados al mismo marco: al pasar de postal a todo el tablero (o al cambiar el tamaño de pantalla) todo se mueve y escala junto. Al cambiar la foto por otra de otra proporción, los trazos se reubican en el mismo lugar relativo.
 
 **Arrastre libre y montones**
 
@@ -304,7 +331,7 @@ y "cuadernos orgánicos" (tablero con post-its, montones y modo cuaderno).
 6. **Fase 5: cuaderno orgánico (tablero y lector)**
 
    ```text
-   Implementa el tipo de página organic según la sección "Cuaderno orgánico": tablero con centro (texto, lápiz, imagen postal/fondo, imagen de fondo de la hoja), tarjetas de los 4 tipos con vistas previas, líneas al centro, botón + y barra propia, y el lector con navegación cíclica, deslizar, teclado, color, orden y eliminar. Las notas Markdown usan el mismo editor de bloques.
+   Implementa el tipo de página organic según la sección "Cuaderno orgánico": tablero con centro (imagen postal o de fondo, lápiz y texto sin fondo combinados), tarjetas de los 4 tipos con vistas previas, líneas al centro, botón + y barra propia, y el lector con navegación cíclica, deslizar, teclado, color, orden y eliminar. Las notas Markdown usan el mismo editor de bloques.
    ```
 
    Criterios: crear una nota de cada tipo y recorrerlas con el dedo en celular; la imagen de fondo de la hoja se ve en el editor y en el tablero.

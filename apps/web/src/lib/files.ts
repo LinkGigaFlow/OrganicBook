@@ -105,6 +105,20 @@ export async function storeImage(file: Blob): Promise<string> {
   return files.put(await shrinkImage(file));
 }
 
+/** Tamaño en píxeles de una imagen guardada (`null` si no se puede leer). */
+export async function imageSize(fileId: string): Promise<{ w: number; h: number } | null> {
+  const blob = await files.get(fileId);
+  if (!blob) return null;
+  try {
+    const bmp = await createImageBitmap(blob);
+    const out = { w: bmp.width, h: bmp.height };
+    bmp.close();
+    return out;
+  } catch {
+    return null;
+  }
+}
+
 type UrlState = { id: string; url: string | null; missing: boolean };
 
 /** URL temporal (`blob:`) de un archivo guardado; se libera al desmontar. */

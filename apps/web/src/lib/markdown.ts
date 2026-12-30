@@ -83,6 +83,13 @@ export function blocksToMarkdown(blocks: Block[], titleOf: TitleLookup = () => u
 /** Página completa → Markdown, con el icono y el título como encabezado. */
 export function pageToMarkdown(page: AnyPage, titleOf?: TitleLookup): string {
   const head = `# ${page.icon} ${page.title || 'Sin título'}\n\n`;
+  if (page.kind === 'dailies') {
+    const lines = page.tasks
+      .map((t) => ({ done: t.done, text: t.text.replace(/\s+/g, ' ').trim() }))
+      .filter((t) => t.text)
+      .map((t) => `- [${t.done ? 'x' : ' '}] ${t.text}`);
+    return head + (lines.length ? lines.join('\n') + '\n' : '');
+  }
   if (page.kind !== 'page') return head;
   return head + blocksToMarkdown(page.blocks, titleOf);
 }

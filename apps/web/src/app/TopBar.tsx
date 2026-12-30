@@ -18,10 +18,50 @@ import {
 } from './actions';
 import { useAppStore } from './store';
 
+/** Barra superior del calendario y de las tareas diarias (sin menú de página). */
+export function ViewTop({ title, icon }: { title: string; icon: string }) {
+  const drawerOpen = useAppStore((s) => s.drawerOpen);
+  const setDrawer = useAppStore((s) => s.setDrawer);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  return (
+    <div className="top">
+      <button
+        type="button"
+        id="menuBtn"
+        aria-label="Abrir páginas"
+        aria-expanded={drawerOpen}
+        onClick={() => setDrawer(!drawerOpen)}
+      >
+        <IconMenu />
+      </button>
+      <nav id="crumbs" aria-label="Ruta de la página">
+        <span className="crumb">
+          <button type="button" aria-current="page">
+            {icon} {title}
+          </button>
+        </span>
+      </nav>
+      <button
+        type="button"
+        id="setBtn"
+        aria-label="Personalizar"
+        title="Personalizar"
+        onClick={() => setSettingsOpen(true)}
+      >
+        <span className="aa" aria-hidden="true">
+          Aa
+        </span>
+      </button>
+      {settingsOpen ? <SettingsDialog onClose={() => setSettingsOpen(false)} /> : null}
+    </div>
+  );
+}
+
 type Dialog = { kind: 'md'; text: string } | { kind: 'delete'; subpages: number } | null;
 
 export function TopBar({ pages, page }: { pages: AnyPage[]; page: AnyPage }) {
   const openPage = useAppStore((s) => s.openPage);
+  const openView = useAppStore((s) => s.openView);
   const drawerOpen = useAppStore((s) => s.drawerOpen);
   const setDrawer = useAppStore((s) => s.setDrawer);
   const dictating = useDictation((s) => s.active);
@@ -71,9 +111,17 @@ export function TopBar({ pages, page }: { pages: AnyPage[]; page: AnyPage }) {
         <IconMenu />
       </button>
       <nav id="crumbs" aria-label="Ruta de la página">
+        {chain[0]?.kind === 'page' && chain[0].day ? (
+          // Hoja del Diario: la ruta empieza en el calendario.
+          <span className="crumb dcal">
+            <button type="button" onClick={() => openView('diario')}>
+              📅 <span className="dcal-t">Diario</span>
+            </button>
+          </span>
+        ) : null}
         {chain.map((p, i) => (
           <span key={p.id} className="crumb">
-            {i > 0 ? (
+            {i > 0 || (chain[0]?.kind === 'page' && chain[0].day) ? (
               <span className="sl" aria-hidden="true">
                 /
               </span>

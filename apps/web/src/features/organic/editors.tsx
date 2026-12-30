@@ -2,9 +2,9 @@ import type { Block, Center, Note, OrganicPage } from '@cuaderno/shared';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { DrawCanvas } from '../../components/draw/DrawCanvas';
 import { Seg } from '../../components/ui/Seg';
-import { IconImage, IconMic, IconUpload } from '../../components/ui/icons';
+import { IconImage, IconMic, IconMove, IconUpload } from '../../components/ui/icons';
 import { toast } from '../../components/ui/toast-store';
-import { files, useFileUrl } from '../../lib/files';
+import { files, imageSize, useFileUrl } from '../../lib/files';
 import { sanitizeInline } from '../../lib/html';
 import { BlockEditor, type BlockEditorHandle } from '../pages/editor/BlockEditor';
 import { formatDuration, MAX_AUDIO_BYTES, saveRecording, useRecorder } from '../voice/recorder';
@@ -12,7 +12,9 @@ import { type Dictation, startDictation, speechSupported } from '../voice/speech
 import { useAppStore } from '../../app/store';
 import { apiFor, getEngine } from '../../lib/sync/runtime';
 import { useSyncStore } from '../../lib/sync/store';
-import { dimmedBg } from './look';
+import { CenterFrame } from './CenterFrame';
+import { textStyle } from './look';
+import { CENTER_H, frameHeightFor, normalizeCenter, resizeFrame } from './model';
 
 /** Pide una imagen al usuario, la reduce y la guarda; entrega su `fileId`. */
 export type PickImage = (done: (fileId: string) => void) => void;
@@ -66,6 +68,13 @@ function Editable({
 /* Centro                                                              */
 /* ------------------------------------------------------------------ */
 
+type CenterTab = 'image' | 'draw' | 'text';
+
+/**
+ * Editor del centro: un solo panel con tres partes que se combinan. Imagen (postal o fondo de
+ * todo el tablero), lápiz encima de la imagen y un recuadro de texto sin fondo que se puede
+ * mover. Todo usa el mismo marco, así que queda en el mismo lugar al cambiar cómo se muestra.
+ */
 export function CenterEditor({
   page,
   onChange,
@@ -75,110 +84,225 @@ export function CenterEditor({
   onChange: (patch: Partial<Center>) => void;
   pickImage: PickImage;
 }) {
-  const c = page.center;
-  const bgUrl = useFileUrl(c.mode !== 'image' ? c.bgFileId : undefined).url;
-  const bg = bgUrl ? dimmedBg(bgUrl, c.bgDim) : undefined;
+  const c = normalizeCenter(page.center);
+  const img = useFileUrl(c.fileId).url;
+  const [tab, setTab] = useState<CenterTab>(() =>
+    c.fileId ? 'image' : c.strokes.length && !c.html ? 'draw' : 'text',
+  );
+  // Si el centro venía en el formato anterior, se guarda ya convertido.
+  const legacy = c !== page.center;
+  useEffect(() => {
+    if (legacy)
+      onChange({ ...c, mode: undefined, cap: undefined, bgFileId: undefined, bgScope: undefined });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [legacy]);
+
+  const choose = () =>
+    pickImage((fileId) => {
+      void imageSize(fileId).then((size) => {
+        const h = size ? frameHeightFor(size.w, size.h) : c.h;
+        onChange({ fileId, ...resizeFrame(c, h) });
+      });
+    });
 
   return (
     <div className="center-ed">
       <Seg
         className="rmode"
-        label="Modo del centro"
-        value={c.mode}
+        label="Qué editar del centro"
+        value={tab}
         options={[
-          ['text', 'Texto'],
-          ['draw', 'Lápiz'],
           ['image', 'Imagen'],
+          ['draw', 'Lápiz'],
+          ['text', 'Texto'],
         ]}
-        onChange={(mode) => onChange({ mode })}
+        onChange={setTab}
       />
-      {c.mode !== 'image' ? (
-        <div className="bgpanel">
-          <div className="vlab">Imagen de fondo de la hoja</div>
-          <div className="rrow">
-            <button
-              type="button"
-              className="btn"
-              onClick={() => pickImage((bgFileId) => onChange({ bgFileId }))}
-            >
-              {c.bgFileId ? 'Cambiar imagen' : 'Elegir imagen'}
-            </button>
-            {c.bgFileId ? (
-              <>
+
+      {tab === 'image' ? (
+        <>
+          <CenterFrame center={c} ink={page.style.ink} imgUrl={img} className="cprev" />
+          <div className="bgpanel">
+            <div className="rrow">
+              <button type="button" className="btn" onClick={choose}>
+                <IconImage />
+                {c.fileId ? 'Cambiar imagen' : 'Elegir imagen'}
+              </button>
+              {c.fileId ? (
                 <button
                   type="button"
                   className="btn"
-                  onClick={() => onChange({ bgFileId: undefined })}
+                  onClick={() => onChange({ fileId: undefined, ...resizeFrame(c, CENTER_H) })}
                 >
-                  Quitar
+                  Quitar imagen
                 </button>
+              ) : null}
+            </div>
+            {c.fileId ? (
+              <div className="rrow">
                 <Seg
-                  label="Alcance del fondo"
-                  value={c.bgScope}
+                  label="Cómo se muestra la imagen"
+                  value={c.imgMode}
                   options={[
-                    ['hoja', 'Solo la hoja'],
-                    ['tablero', 'Todo el tablero'],
+                    ['postal', 'Postal en el centro'],
+                    ['fondo', 'Todo el tablero'],
                   ]}
-                  onChange={(bgScope) => onChange({ bgScope })}
+                  onChange={(imgMode) => onChange({ imgMode })}
                 />
-                <label>
-                  Oscurecer
-                  <input
-                    type="range"
-                    min={0}
-                    max={75}
-                    value={Math.round(c.bgDim * 100)}
-                    aria-label="Oscurecer imagen"
-                    onChange={(e) => onChange({ bgDim: Number(e.target.value) / 100 })}
-                  />
-                </label>
-              </>
-            ) : null}
+                {c.imgMode === 'fondo' ? (
+                  <label>
+                    Oscurecer
+                    <input
+                      type="range"
+                      min={0}
+                      max={75}
+                      value={Math.round(c.bgDim * 100)}
+                      aria-label="Oscurecer imagen"
+                      onChange={(e) => onChange({ bgDim: Number(e.target.value) / 100 })}
+                    />
+                  </label>
+                ) : null}
+              </div>
+            ) : (
+              <p className="hint">
+                La imagen es opcional. Encima puedes dibujar con el lápiz y escribir un texto.
+              </p>
+            )}
           </div>
-        </div>
-      ) : null}
-
-      {c.mode === 'text' ? (
-        <Editable
-          className={'oedit' + (bg ? ' hasbg' : '')}
-          html={c.html}
-          label="Tema central"
-          placeholder="Escribe el tema central"
-          style={bg ? { backgroundImage: bg } : undefined}
-          onChange={(html) => onChange({ html })}
-        />
-      ) : c.mode === 'draw' ? (
+        </>
+      ) : tab === 'draw' ? (
         <div className="odraw">
           <DrawCanvas
             strokes={c.strokes}
             h={c.h}
-            background={bg}
+            background={img ? `url("${img}")` : undefined}
+            fixedHeight={!!c.fileId}
             onStrokes={(strokes) => onChange({ strokes })}
             onHeight={(h) => onChange({ h })}
           />
         </div>
       ) : (
-        <ImageEditor
-          fileId={c.fileId}
-          cap={c.cap}
-          capPlaceholder="Texto de la postal"
-          pickImage={pickImage}
-          onFile={(fileId) => onChange({ fileId })}
-          onCap={(cap) => onChange({ cap })}
-          extra={
-            <Seg
-              label="Cómo se muestra la imagen"
-              value={c.imgMode}
-              options={[
-                ['postal', 'Postal'],
-                ['fondo', 'De fondo'],
-              ]}
-              onChange={(imgMode) => onChange({ imgMode })}
-            />
-          }
-        />
+        <CenterTextEditor c={c} ink={page.style.ink} img={img} onChange={onChange} />
       )}
     </div>
+  );
+}
+
+/** Texto del centro: se escribe en su lugar sobre el marco y se mueve arrastrando el asa. */
+function CenterTextEditor({
+  c,
+  ink,
+  img,
+  onChange,
+}: {
+  c: Center;
+  ink: string;
+  img: string | null;
+  onChange: (patch: Partial<Center>) => void;
+}) {
+  const frame = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ tx: number; ty: number } | null>(null);
+  const shown = { ...c, ...(pos ?? {}) };
+
+  const startMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const el = frame.current?.querySelector('.cframe');
+    if (!el) return;
+    e.preventDefault();
+    const btn = e.currentTarget;
+    btn.setPointerCapture(e.pointerId);
+    const r = el.getBoundingClientRect();
+    const at = (ev: PointerEvent | React.PointerEvent) => ({
+      tx: Math.min(Math.max((ev.clientX - r.left) / r.width, 0.06), 0.94),
+      ty: Math.min(Math.max((ev.clientY - r.top) / r.height, 0.06), 0.94),
+    });
+    let last = at(e);
+    setPos(last);
+    const move = (ev: PointerEvent) => {
+      last = at(ev);
+      setPos(last);
+    };
+    const up = () => {
+      btn.removeEventListener('pointermove', move);
+      btn.removeEventListener('pointerup', up);
+      btn.removeEventListener('pointercancel', up);
+      setPos(null);
+      onChange(last);
+    };
+    btn.addEventListener('pointermove', move);
+    btn.addEventListener('pointerup', up);
+    btn.addEventListener('pointercancel', up);
+  };
+
+  const nudge = (dx: number, dy: number) =>
+    onChange({
+      tx: Math.min(Math.max((c.tx ?? 0.5) + dx, 0.06), 0.94),
+      ty: Math.min(Math.max((c.ty ?? 0.5) + dy, 0.06), 0.94),
+    });
+
+  return (
+    <>
+      <div ref={frame}>
+        <CenterFrame
+          center={shown}
+          ink={ink}
+          imgUrl={img}
+          className="cprev editing"
+          text={
+            <div className="ctxt-ed" style={textStyle(shown)}>
+              <button
+                type="button"
+                className="tmove"
+                aria-label="Mover el texto (flechas para ajustar)"
+                title="Arrastra para mover el texto"
+                onPointerDown={startMove}
+                onKeyDown={(e) => {
+                  const step = 0.02;
+                  const d: Record<string, [number, number]> = {
+                    ArrowLeft: [-step, 0],
+                    ArrowRight: [step, 0],
+                    ArrowUp: [0, -step],
+                    ArrowDown: [0, step],
+                  };
+                  const v = d[e.key];
+                  if (!v) return;
+                  e.preventDefault();
+                  nudge(v[0], v[1]);
+                }}
+              >
+                <IconMove />
+              </button>
+              <Editable
+                className="ctxt"
+                html={c.html}
+                label="Texto del centro"
+                placeholder="Escribe aquí"
+                onChange={(html) => onChange({ html })}
+              />
+            </div>
+          }
+        />
+      </div>
+      <div className="bgpanel">
+        <div className="rrow">
+          <Seg
+            label="Tamaño del texto"
+            value={c.ts ?? 'm'}
+            options={[
+              ['s', 'Pequeño'],
+              ['m', 'Mediano'],
+              ['l', 'Grande'],
+            ]}
+            onChange={(ts) => onChange({ ts })}
+          />
+          <button type="button" className="btn" onClick={() => onChange({ tx: 0.5, ty: 0.5 })}>
+            Centrar
+          </button>
+        </div>
+        <p className="hint">
+          El texto no tiene fondo: muévelo con el asa para que no tape lo importante de la imagen.
+        </p>
+      </div>
+    </>
   );
 }
 

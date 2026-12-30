@@ -143,7 +143,8 @@ describe('PageRepo con cuadernos orgánicos', () => {
     const repo = new PageRepo(d);
     const o = await repo.createOrganic(null, { title: 'Viaje' });
     expect(o).toMatchObject({ kind: 'organic', icon: '🌀', notes: [] });
-    expect(o.center).toMatchObject({ mode: 'text', bgScope: 'hoja', bgDim: 0.25 });
+    expect(o.center).toMatchObject({ html: '', strokes: [], imgMode: 'postal', bgDim: 0.25 });
+    expect(o.center.mode).toBeUndefined();
 
     const a = createNote(o, 'md');
     const b = { ...createNote({ ...o, notes: [a] }, 'md'), g: a.id };

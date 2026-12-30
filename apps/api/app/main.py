@@ -213,7 +213,7 @@ def create_app(
         doc = body.page
         if not ID_RE.match(page_id) or doc.get("id") != page_id:
             raise HTTPException(422, "El id de la página no coincide")
-        if doc.get("kind") not in ("page", "organic"):
+        if doc.get("kind") not in ("page", "organic", "dailies"):
             raise HTTPException(422, "Tipo de página desconocido")
         raw = json.dumps(doc, ensure_ascii=False)
         if len(raw.encode()) > MAX_DOC_BYTES:

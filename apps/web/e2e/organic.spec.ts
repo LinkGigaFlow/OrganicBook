@@ -97,11 +97,14 @@ test('crear una nota de cada tipo, con vistas previas y líneas al centro', asyn
 }) => {
   await newOrganic(page, 'Viaje al sur');
 
-  // Centro: texto + imagen de fondo de la hoja.
+  // Centro: un solo menú con imagen, lápiz y texto.
   await board(page).getByRole('button', { name: 'Tema central' }).click();
   await expect(position(page)).toHaveText('Centro');
-  await reader(page).getByRole('textbox', { name: 'Tema central' }).click();
+  const tabs = reader(page).getByRole('radiogroup', { name: 'Qué editar del centro' });
+  await tabs.getByRole('radio', { name: 'Texto' }).click();
+  await reader(page).getByRole('textbox', { name: 'Texto del centro' }).click();
   await page.keyboard.type('Patagonia');
+  await tabs.getByRole('radio', { name: 'Imagen' }).click();
   const bg = await makePng(page, '#0c8599');
   await choose(
     page,
@@ -109,14 +112,31 @@ test('crear una nota de cada tipo, con vistas previas y líneas al centro', asyn
     { name: 'fondo.png', mimeType: 'image/png', buffer: bg },
     page.getByLabel('Elegir imagen', { exact: true }),
   );
-  // La imagen de fondo se ve en el editor…
-  await expect(reader(page).locator('.oedit')).toHaveCSS('background-image', /url\("blob:/);
-  await expect(reader(page).getByRole('radio', { name: 'Solo la hoja' })).toBeChecked();
+  // La imagen y el texto se ven juntos en la vista previa…
+  await expect(reader(page).locator('.cprev .cimg')).toHaveAttribute('src', /^blob:/);
+  await expect(reader(page).locator('.cprev .ctxt')).toHaveText('Patagonia');
+  await expect(reader(page).getByRole('radio', { name: 'Postal en el centro' })).toBeChecked();
+  // …el lápiz dibuja sobre la misma imagen…
+  await tabs.getByRole('radio', { name: 'Lápiz' }).click();
+  await expect(reader(page).locator('.odraw .pad')).toHaveCSS('background-image', /url\("blob:/);
   await closeReader(page);
-  // …y en el tablero.
+  // …y en el tablero queda como postal, con el texto encima de la foto.
   const center = board(page).getByRole('button', { name: 'Tema central' });
-  await expect(center).toContainText('Patagonia');
-  await expect(center).toHaveCSS('background-image', /url\("blob:/);
+  await expect(center).toHaveClass(/c-postal/);
+  await expect(center.locator('.postcard .cimg')).toHaveAttribute('src', /^blob:/);
+  await expect(center.locator('.ctxt')).toHaveText('Patagonia');
+
+  // A todo el tablero: la foto, el dibujo y el texto se mueven juntos como fondo.
+  await center.click();
+  await tabs.getByRole('radio', { name: 'Imagen' }).click();
+  await reader(page).getByRole('radio', { name: 'Todo el tablero' }).click();
+  await closeReader(page);
+  await expect(board(page).locator('.obgframe .ctxt')).toHaveText('Patagonia');
+  await expect(board(page).getByRole('button', { name: 'Tema central' })).toHaveClass(/c-knob/);
+  await board(page).getByRole('button', { name: 'Tema central' }).click();
+  await tabs.getByRole('radio', { name: 'Imagen' }).click();
+  await reader(page).getByRole('radio', { name: 'Postal en el centro' }).click();
+  await closeReader(page);
 
   // Nota Markdown: el mismo editor de bloques (atajos incluidos).
   await toolbar(page).getByRole('button', { name: 'Nota' }).click();
@@ -196,10 +216,8 @@ test('crear una nota de cada tipo, con vistas previas y líneas al centro', asyn
   await waitForSave(page);
   await page.reload();
   await expect(board(page).locator('.onote')).toHaveCount(5);
-  await expect(board(page).getByRole('button', { name: 'Tema central' })).toHaveCSS(
-    'background-image',
-    /url\("blob:/,
-  );
+  await expect(board(page).locator('.ocenter .cimg')).toHaveAttribute('src', /^blob:/);
+  await expect(board(page).locator('.ocenter .ctxt')).toHaveText('Patagonia');
   const json = await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((res) => {
       const r = indexedDB.open('cuaderno');

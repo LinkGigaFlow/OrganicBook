@@ -195,3 +195,20 @@ export const IconRing = () => (
     <circle cx="12" cy="12" r="2" />
   </Svg>
 );
+export const IconMove = () => (
+  <Svg>
+    <path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3" />
+  </Svg>
+);
+export const IconCalendar = () => (
+  <Svg>
+    <rect x="4" y="5.5" width="16" height="14.5" rx="2.5" />
+    <path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" />
+  </Svg>
+);
+export const IconRefresh = () => (
+  <Svg>
+    <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" />
+    <path d="M19.5 4.5v4h-4" />
+  </Svg>
+);

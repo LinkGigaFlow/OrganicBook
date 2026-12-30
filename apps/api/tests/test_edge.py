@@ -204,3 +204,39 @@ def test_avisa_si_el_secreto_jwt_es_corto(env, caplog):
     with caplog.at_level("WARNING", logger="cuaderno"):
         create_app(env["db"], env["storage"], env["tx"], replace(env["cfg"], jwt_secret="corto"))
     assert "JWT_SECRET es muy corto" in caplog.text
+
+
+def test_tareas_diarias_y_paginas_de_dia_se_sincronizan(client):
+    h = auth(signup(client))
+    dl = {
+        **page("tareas-diarias"),
+        "kind": "dailies",
+        "tasks": [{"id": "t", "text": "<b>Estudiar</b>", "done": True}],
+        "resetAt": "05:00",
+        "resetMode": "uncheck",
+        "lastReset": "2026-12-29T08:00:00.000Z",
+    }
+    assert put(client, h, dl, 0).status_code == 200
+    day = {**page("dia-2026-12-29"), "day": "2026-12-29"}
+    assert put(client, h, day, 0).status_code == 200
+    got = {p["page"]["id"]: p["page"] for p in client.get("/pages", headers=h).json()["pages"]}
+    # El texto de las tareas es texto plano: se guarda tal cual y el cliente lo muestra como texto.
+    assert got["tareas-diarias"]["tasks"][0] == {"id": "t", "text": "<b>Estudiar</b>", "done": True}
+    assert got["tareas-diarias"]["resetAt"] == "05:00"
+    assert got["dia-2026-12-29"]["day"] == "2026-12-29"
+    r = client.get("/pages/tareas-diarias/export.md", headers=h)
+    assert r.text == "# 📄 Sin título\n\n- [x] <b>Estudiar</b>\n" or "- [x] <b>Estudiar</b>" in r.text
+
+
+def test_centro_nuevo_se_limpia(client):
+    h = auth(signup(client))
+    doc = {
+        **page("o3"),
+        "kind": "organic",
+        "center": {"html": "<img src=x onerror=alert(1)>Viaje", "tx": 0.5, "ty": 0.2, "strokes": [], "h": 700,
+                   "fileId": "f1", "imgMode": "fondo", "bgDim": 0.3},
+    }
+    assert put(client, h, doc, 0).status_code == 200
+    got = client.get("/pages", headers=h).json()["pages"][0]["page"]
+    assert got["center"]["html"] == "Viaje"
+    assert got["center"]["imgMode"] == "fondo"

@@ -112,6 +112,13 @@ def blocks_to_md(blocks: list[dict[str, Any]], title_of: Callable[[str], str | N
 
 def page_to_md(doc: dict[str, Any], title_of: Callable[[str], str | None]) -> str:
     head = f"# {doc.get('icon', '')} {doc.get('title') or 'Sin título'}\n\n"
+    if doc.get("kind") == "dailies":
+        lines = []
+        for t in doc.get("tasks") or []:
+            text = " ".join(str(t.get("text", "")).split())
+            if text:
+                lines.append(f"- [{'x' if t.get('done') else ' '}] {text}")
+        return head + ("\n".join(lines) + "\n" if lines else "")
     if doc.get("kind") != "page":
         return head
     return head + blocks_to_md(doc.get("blocks") or [], title_of)

@@ -1,22 +1,26 @@
 import type { Note, OrganicPage } from '@cuaderno/shared';
 import { type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import type { Center as CenterData } from '@cuaderno/shared';
 import { IconBook, IconPlay, IconPlus } from '../../components/ui/icons';
 import { useFileUrl } from '../../lib/files';
-import { sanitizeInline } from '../../lib/html';
 import { texToHtml, useTexReady } from '../../lib/tex';
 import { formatDuration } from '../voice/recorder';
-import { dimmedBg, KIND_ICON, styleVars } from './look';
+import { CenterFrame } from './CenterFrame';
+import { KIND_ICON, styleVars } from './look';
 import {
   BOARD_STYLES,
   boardDims,
   cardCenter,
+  centerEmpty,
+  containRect,
+  coverRect,
   dropTarget,
   firstMath,
   groupsOf,
-  hasSheetBg,
   KIND_LABEL,
   linkPath,
   mdPreview,
+  normalizeCenter,
   NOTE_COLORS,
   rotationOf,
 } from './model';
@@ -71,9 +75,9 @@ export function Board({
 }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [W, setW] = useState(0);
-  const c = page.center;
-  const sheetBg = useFileUrl(hasSheetBg(c) ? c.bgFileId : undefined).url;
-  const centerImg = useFileUrl(c.mode === 'image' ? c.fileId : undefined).url;
+  const c = normalizeCenter(page.center);
+  const centerImg = useFileUrl(c.fileId).url;
+  const fondo = !!c.fileId && c.imgMode === 'fondo';
   const [over, setOver] = useState(false);
   const [view, setView] = useState<DragView | null>(null);
   const viewRef = useRef<DragView | null>(null);
@@ -109,17 +113,9 @@ export function Board({
   const D = boardDims(W || 800);
   const style = BOARD_STYLES[page.style.bg] ?? BOARD_STYLES.pizarra;
 
-  // Fondo del tablero: estilo, foto de fondo de todo el tablero o imagen del centro "de fondo".
+  // Fondo del tablero: el estilo elegido, salvo que la imagen del centro vaya de fondo.
   const boardStyle: CSSProperties = { ...styleVars(page), height: D.H };
-  if (sheetBg && c.bgScope === 'tablero') {
-    boardStyle.backgroundImage = dimmedBg(sheetBg, c.bgDim);
-    boardStyle.backgroundSize = 'cover';
-    boardStyle.backgroundPosition = 'center';
-  } else if (c.mode === 'image' && centerImg && c.imgMode === 'fondo') {
-    boardStyle.backgroundImage = dimmedBg(centerImg, 0.4);
-    boardStyle.backgroundSize = 'cover';
-    boardStyle.backgroundPosition = 'center';
-  } else if (style.img) {
+  if (!fondo && style.img) {
     boardStyle.backgroundImage = style.img;
     boardStyle.backgroundSize = style.size ?? 'auto';
   }
@@ -238,6 +234,13 @@ export function Board({
         onDropImages(files);
       }}
     >
+      {fondo && W ? (
+        // La foto cubre el tablero; el dibujo y el texto van anclados a ella (se escalan juntos).
+        <div className="obgframe" style={coverRect(c.h / 1000, D.W, D.H)} aria-hidden="true">
+          <CenterFrame center={c} ink={page.style.ink} imgUrl={centerImg} dim={c.bgDim} />
+        </div>
+      ) : null}
+
       {W ? (
         <svg className="links" viewBox={`0 0 ${D.W} ${D.H}`} aria-hidden="true">
           {centers.map((p, i) => {
@@ -252,7 +255,7 @@ export function Board({
         </svg>
       ) : null}
 
-      <Center page={page} D={D} sheetBg={sheetBg} centerImg={centerImg} onOpen={() => onOpen(0)} />
+      <Center c={c} ink={page.style.ink} D={D} centerImg={centerImg} onOpen={() => onOpen(0)} />
 
       {groups.map(({ g, notes }, i) => {
         const [x, y] = centers[i]!;
@@ -330,65 +333,60 @@ export function Board({
 }
 
 function Center({
-  page,
+  c,
+  ink,
   D,
-  sheetBg,
   centerImg,
   onOpen,
 }: {
-  page: OrganicPage;
+  c: CenterData;
+  ink: string;
   D: ReturnType<typeof boardDims>;
-  sheetBg: string | null;
   centerImg: string | null;
   onOpen: () => void;
 }) {
-  const c = page.center;
-  const sheet = !!sheetBg && c.bgScope === 'hoja';
+  const fondo = !!c.fileId && c.imgMode === 'fondo';
+  const ratio = c.h / 1000;
   let inner: ReactNode;
-  if (c.mode === 'draw' && (c.strokes.length || sheet)) {
+  let box = { w: D.cw, h: D.ch };
+  let kind = 'sheet';
+
+  if (fondo) {
+    // La imagen está de fondo: el centro es solo un botón para abrirlo.
+    kind = 'knob';
+    box = { w: 34, h: 34 };
+    inner = <span className="knob-dot" />;
+  } else if (c.fileId) {
+    // Postal: la foto con su borde blanco; el dibujo y el texto encima, en su lugar.
+    kind = 'postal';
+    const pad = 10;
+    const r = containRect(ratio, D.cw - 2 * pad, D.ch * 1.35 - 2 * pad - 14);
+    box = { w: r.width + 2 * pad, h: r.height + 2 * pad + 14 };
     inner = (
-      <StrokesThumb
-        strokes={c.strokes}
-        ink={page.style.ink}
-        sheetH={sheet ? c.h : undefined}
-        imageUrl={sheet ? sheetBg : null}
-        dim={c.bgDim}
-      />
-    );
-  } else if (c.mode === 'image' && c.fileId && c.imgMode === 'postal') {
-    inner = (
-      <figure className="postal">
-        {centerImg ? <img src={centerImg} alt="" draggable={false} /> : <div className="ph-img" />}
-        <figcaption dangerouslySetInnerHTML={{ __html: sanitizeInline(c.cap) }} />
+      <figure className="postcard">
+        <CenterFrame center={c} ink={ink} imgUrl={centerImg} style={{ width: r.width }} />
       </figure>
     );
-  } else {
-    const html = c.mode === 'text' ? c.html : c.mode === 'image' && c.fileId ? c.cap : '';
+  } else if (centerEmpty(c)) {
     inner = (
       <div className="ctext">
-        {html.trim() ? (
-          <span dangerouslySetInnerHTML={{ __html: sanitizeInline(html) }} />
-        ) : (
-          <span className="ph">
-            {c.mode === 'draw'
-              ? 'Toca para dibujar el tema central'
-              : 'Toca para escribir, dibujar o poner una imagen'}
-          </span>
-        )}
+        <span className="ph">Toca para escribir, dibujar o poner una imagen</span>
       </div>
     );
+  } else {
+    const r = containRect(ratio, D.cw, D.ch);
+    inner = <CenterFrame center={c} ink={ink} imgUrl={null} style={{ width: r.width }} />;
   }
-  const style: CSSProperties & Record<string, string | number> = {
-    left: D.W / 2 - D.cw / 2,
-    top: D.H / 2 - D.ch / 2,
-    width: D.cw,
-    height: D.ch,
-    '--ch': `${D.ch}px`,
+
+  const style: CSSProperties = {
+    left: D.W / 2 - box.w / 2,
+    top: D.H / 2 - box.h / 2,
+    width: box.w,
+    height: box.h,
   };
-  if (sheet && c.mode === 'text') style.backgroundImage = dimmedBg(sheetBg!, c.bgDim);
   return (
     <div
-      className={'ocenter' + (sheet ? ' hasbg' : '') + ` m-${c.mode}`}
+      className={`ocenter c-${kind}`}
       role="button"
       tabIndex={0}
       aria-label="Tema central"
@@ -450,8 +448,19 @@ function NoteFace({ note: n, number, ink }: { note: Note; number: number | null;
       </div>
     );
   } else {
-    preview = (
-      <div className="thumb">{img ? <img src={img} alt="" draggable={false} /> : null}</div>
+    // Imagen: como una postal (foto con borde blanco y el título escrito abajo).
+    return (
+      <div
+        className="onote k-img"
+        data-note={n.id}
+        style={{ '--r': `${rotationOf(n.id)}deg` } as CSSProperties}
+      >
+        <div className="thumb">{img ? <img src={img} alt="" draggable={false} /> : null}</div>
+        <div className="pcap">
+          <b>{n.title || (n.cap ? n.cap.replace(/<[^>]*>/g, '') : '') || 'Postal'}</b>
+          {number ? <span className="onum">{number}</span> : null}
+        </div>
+      </div>
     );
   }
 

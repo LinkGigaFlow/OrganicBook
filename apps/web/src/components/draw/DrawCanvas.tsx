@@ -48,6 +48,8 @@ export type DrawCanvasProps = {
   onActivate?: () => void;
   /** Imagen de fondo del lienzo (CSS `background-image`), p. ej. la foto del centro. */
   background?: string;
+  /** Alto fijo (p. ej. la proporción de una foto): sin el botón "Más espacio". */
+  fixedHeight?: boolean;
   className?: string;
   /** Atributos extra del contenedor (p. ej. data-id del bloque). */
   attrs?: Record<string, string | undefined>;
@@ -65,6 +67,7 @@ export function DrawCanvas({
   onHeight,
   onActivate,
   background,
+  fixedHeight,
   className,
   attrs,
 }: DrawCanvasProps) {
@@ -332,14 +335,16 @@ export function DrawCanvas({
         <button type="button" title="Borrar todo" aria-label="Borrar todo" onClick={clearAll}>
           <IconTrash />
         </button>
-        <button
-          type="button"
-          title="Más espacio"
-          aria-label="Más espacio"
-          onClick={() => onHeight(h + EXTRA_SPACE)}
-        >
-          <IconTaller />
-        </button>
+        {fixedHeight ? null : (
+          <button
+            type="button"
+            title="Más espacio"
+            aria-label="Más espacio"
+            onClick={() => onHeight(h + EXTRA_SPACE)}
+          >
+            <IconTaller />
+          </button>
+        )}
         <button
           type="button"
           className={penOnly ? 'on' : ''}

@@ -2,7 +2,7 @@
  * Comprobación de tipos en tiempo de compilación (no se exporta).
  * Si el modelo cambia de forma incompatible, `npm run typecheck` falla aquí.
  */
-import type { Block, OrganicPage, Page, Settings } from './model';
+import type { Block, DailiesPage, OrganicPage, Page, Settings } from './model';
 
 const now = '2026-11-22T00:00:00.000Z';
 
@@ -36,13 +36,13 @@ export const sampleOrganic = {
   version: 1,
   kind: 'organic',
   center: {
-    mode: 'text',
     html: 'Tema central',
+    tx: 0.5,
+    ty: 0.5,
     strokes: [],
-    h: 400,
-    imgMode: 'postal',
-    cap: '',
-    bgScope: 'hoja',
+    h: 620,
+    fileId: 'f3',
+    imgMode: 'fondo',
     bgDim: 0.25,
   },
   notes: [
@@ -62,6 +62,28 @@ export const sampleOrganic = {
   ],
   style: { bg: 'pizarra', ink: '#ffb43f', font: 'mano' },
 } satisfies OrganicPage;
+
+export const sampleDay = {
+  ...samplePage,
+  id: 'dia-2026-12-29',
+  day: '2026-12-29',
+  title: 'Martes 29 de diciembre de 2026',
+} satisfies Page;
+
+export const sampleDailies = {
+  id: 'tareas-diarias',
+  parentId: null,
+  title: 'Tareas diarias',
+  icon: '✅',
+  createdAt: now,
+  updatedAt: now,
+  version: 1,
+  kind: 'dailies',
+  tasks: [{ id: 't1', text: 'Estudiar', done: false }],
+  resetAt: '05:00',
+  resetMode: 'uncheck',
+  lastReset: now,
+} satisfies DailiesPage;
 
 export const sampleSettings = {
   skin: 'auto',

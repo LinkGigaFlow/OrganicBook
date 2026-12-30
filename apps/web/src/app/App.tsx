@@ -9,8 +9,11 @@ import { db } from '../lib/db';
 import { recoverJournal } from '../lib/journal';
 import { childrenOf, isAlive, pages as repo } from '../lib/pages';
 import { PageView } from '../features/pages/PageView';
+import { CalendarView } from '../features/diary/CalendarView';
+import { DailiesView } from '../features/dailies/DailiesView';
+import { useDailiesReset } from '../features/dailies/useDailiesReset';
 import { Sidebar } from './Sidebar';
-import { TopBar } from './TopBar';
+import { TopBar, ViewTop } from './TopBar';
 import { newRootPage } from './actions';
 import { useAppStore } from './store';
 
@@ -18,8 +21,10 @@ export function App() {
   const [seeded, setSeeded] = useState(false);
   const all = useLiveQuery(() => db.pages.toArray(), []);
   const currentId = useAppStore((s) => s.currentPageId);
+  const view = useAppStore((s) => s.view);
   useAppearance();
   useSyncRuntime();
+  useDailiesReset();
   const drawerOpen = useAppStore((s) => s.drawerOpen);
   const setDrawer = useAppStore((s) => s.setDrawer);
 
@@ -30,11 +35,12 @@ export function App() {
     )
       .catch(() => 0)
       .then(() => repo.seedIfEmpty())
+      .then(() => repo.retireSampleDiary())
       .finally(() => setSeeded(true));
   }, []);
 
   const alive = (all ?? []).filter(isAlive);
-  const current = alive.find((p) => p.id === currentId);
+  const current = alive.find((p) => p.id === currentId && p.kind !== 'dailies');
   const remoteAt = useSyncStore((s) => (currentId ? s.remoteRev[currentId] : undefined));
   // Se vuelve a abrir la página solo cuando la base local ya muestra la versión que llegó.
   // (Se actualiza durante el render: es estado derivado del anterior, sin efecto aparte.)
@@ -43,7 +49,7 @@ export function App() {
 
   // Si la página guardada ya no existe, abre la primera (o crea una si no queda ninguna).
   useEffect(() => {
-    if (!seeded || current) return;
+    if (!seeded || current || view !== 'page') return;
     let cancelled = false;
     void (async () => {
       const list = await db.pages.toArray();
@@ -60,15 +66,25 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [seeded, current, currentId]);
+  }, [seeded, current, currentId, view]);
 
   return (
     <div className={'app' + (drawerOpen ? ' drawer' : '')}>
-      <Sidebar pages={alive} currentId={current?.id ?? null} />
+      <Sidebar pages={alive} currentId={view === 'page' ? (current?.id ?? null) : null} />
       <div className="scrim" onClick={() => setDrawer(false)} aria-hidden="true" />
       <main>
         {/* Se espera a recuperar lo anotado al cerrar: el editor abre con lo último escrito. */}
-        {current && seeded ? (
+        {seeded && view === 'diario' ? (
+          <>
+            <ViewTop title="Diario" icon="📅" />
+            <CalendarView pages={alive} />
+          </>
+        ) : seeded && view === 'dailies' ? (
+          <>
+            <ViewTop title="Tareas diarias" icon="✅" />
+            <DailiesView />
+          </>
+        ) : current && seeded ? (
           <>
             <TopBar pages={alive} page={current} />
             {/* Si la página cambió en otro dispositivo, se vuelve a abrir con lo nuevo. */}

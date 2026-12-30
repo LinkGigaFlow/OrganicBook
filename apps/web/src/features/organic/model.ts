@@ -81,15 +81,95 @@ export function withBackground(style: OrganicStyle, bg: OrganicBackground): Orga
 export const defaultStyle = (): OrganicStyle => ({ bg: 'pizarra', ink: '#ffb43f', font: 'mano' });
 
 export const defaultCenter = (): Center => ({
-  mode: 'text',
   html: '',
+  tx: 0.5,
+  ty: 0.5,
+  ts: 'm',
   strokes: [],
-  h: 620,
+  h: CENTER_H,
   imgMode: 'postal',
-  cap: '',
-  bgScope: 'hoja',
   bgDim: 0.25,
 });
+
+/** Alto lógico del marco sin imagen (proporción de la hoja del centro: 0,7). */
+export const CENTER_H = 700;
+
+/**
+ * Centro con el formato actual. Convierte el formato anterior (modos Texto / Lápiz / Imagen
+ * separados) sin perder lo que se veía: el texto, el dibujo o la imagen con su texto.
+ * Es idempotente: un centro ya convertido queda igual.
+ */
+export function normalizeCenter(c: Center): Center {
+  if (!c.mode && c.bgFileId === undefined && c.bgScope === undefined && c.cap === undefined) {
+    return c;
+  }
+  const out: Center = {
+    html: '',
+    tx: 0.5,
+    ty: 0.5,
+    ts: c.ts ?? 'm',
+    strokes: [],
+    h: c.h || CENTER_H,
+    imgMode: c.imgMode ?? 'postal',
+    bgDim: c.bgDim ?? 0.25,
+  };
+  if (c.mode === 'image') {
+    // Imagen con su texto de postal: el texto va abajo de la foto.
+    if (c.fileId) out.fileId = c.fileId;
+    out.html = c.cap ?? '';
+    out.ty = 0.86;
+    out.ts = 's';
+  } else {
+    if (c.mode === 'draw') out.strokes = c.strokes ?? [];
+    else out.html = c.html ?? '';
+    if (c.bgFileId) {
+      out.fileId = c.bgFileId;
+      out.imgMode = c.bgScope === 'tablero' ? 'fondo' : 'postal';
+    }
+  }
+  return out;
+}
+
+/** Tamaño de letra del texto del centro, en % del ancho del marco. */
+export const TEXT_SIZE: Record<NonNullable<Center['ts']>, number> = { s: 6, m: 9, l: 13 };
+
+/** ¿El centro no tiene nada (ni texto, ni dibujo, ni imagen)? */
+export const centerEmpty = (c: Center) =>
+  !c.fileId && !c.strokes.length && !c.html.replace(/<[^>]*>|&nbsp;/g, '').trim();
+
+/**
+ * Cambia el alto del marco (p. ej. al elegir una foto con otra proporción) manteniendo los
+ * trazos en el mismo lugar relativo del marco.
+ */
+export function resizeFrame(c: Center, h: number): Pick<Center, 'h' | 'strokes'> {
+  if (!c.strokes.length || h === c.h) return { h, strokes: c.strokes };
+  const k = h / c.h;
+  return {
+    h,
+    strokes: c.strokes.map((s) => ({
+      ...s,
+      pts: s.pts.map(([x, y, p]) => [x, Math.round(y * k * 10) / 10, p]),
+    })),
+  };
+}
+
+/** Alto lógico del marco para una foto de `w` × `h` px (ancho lógico 1000), entre 300 y 1800. */
+export const frameHeightFor = (w: number, h: number) =>
+  Math.round(Math.min(Math.max((1000 * h) / Math.max(w, 1), 300), 1800));
+
+/** Rectángulo (px) de un marco de proporción `ratio` (alto/ancho) que cabe en `W` × `H`. */
+export function containRect(ratio: number, W: number, H: number) {
+  const w = Math.min(W, H / ratio);
+  const h = w * ratio;
+  return { left: (W - w) / 2, top: (H - h) / 2, width: w, height: h };
+}
+
+/** Rectángulo (px) de un marco de proporción `ratio` que cubre `W` × `H` (se recorta lo que sobra). */
+export function coverRect(ratio: number, W: number, H: number) {
+  const w = Math.max(W, H / ratio);
+  const h = w * ratio;
+  return { left: (W - w) / 2, top: (H - h) / 2, width: w, height: h };
+}
 
 export const KIND_LABEL: Record<NoteKind, string> = {
   md: 'Nota',
@@ -104,9 +184,6 @@ export function rotationOf(id: string): number {
   for (const c of id) h = (h * 31 + c.charCodeAt(0)) | 0;
   return Math.round(((Math.abs(h) % 7) - 3) * 1000) / 1000;
 }
-
-/** ¿El centro usa imagen de fondo? (solo en modo texto o lápiz). */
-export const hasSheetBg = (c: Center) => !!c.bgFileId && (c.mode === 'text' || c.mode === 'draw');
 
 /* ------------------------------------------------------------------ */
 /* Medidas del tablero                                                 */
@@ -215,7 +292,8 @@ export function createNote(page: OrganicPage, kind: NewNoteKind, init: Partial<N
     id,
     kind: kind === 'tex' ? 'md' : kind,
     title: '',
-    color: COLOR_KEYS[page.notes.length % COLOR_KEYS.length]!,
+    // Las notas a lápiz nacen como hoja de cuaderno (papel); las demás rotan colores de post-it.
+    color: kind === 'draw' ? 'papel' : COLOR_KEYS[page.notes.length % COLOR_KEYS.length]!,
     x,
     y,
     g: id,

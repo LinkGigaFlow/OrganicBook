@@ -49,25 +49,48 @@ export type PageBase = {
   deletedAt?: string;
 };
 
-export type Page = PageBase & { kind: 'page'; blocks: Block[] };
+export type Page = PageBase & {
+  kind: 'page';
+  blocks: Block[];
+  /**
+   * Hoja del Diario: fecha `AAAA-MM-DD`. Su id es `dia-AAAA-MM-DD`, igual en todos los
+   * dispositivos, para que dos entradas del mismo día se combinen al sincronizar.
+   */
+  day?: string;
+};
 
+/** Formato anterior del centro (v1): se convierte al abrir. */
 export type CenterMode = 'text' | 'draw' | 'image';
 
+/**
+ * Centro del cuaderno orgánico. Todo va en un mismo "marco" de ancho lógico 1000 y alto `h`:
+ * una imagen opcional, trazos a lápiz encima y un recuadro de texto sin fondo. Con imagen, `h`
+ * sigue la proporción de la foto, así los trazos y el texto quedan anclados a ella y se escalan
+ * igual como postal o de fondo de todo el tablero.
+ */
 export type Center = {
-  mode: CenterMode;
-  /** Modo texto. */
+  /** Texto (HTML en línea). */
   html: string;
-  /** Modo lápiz. */
+  /** Centro del recuadro de texto dentro del marco (0..1). */
+  tx?: number;
+  ty?: number;
+  /** Tamaño del texto. */
+  ts?: 's' | 'm' | 'l';
+  /** Trazos a lápiz sobre el marco (ancho lógico 1000). */
   strokes: Stroke[];
+  /** Alto lógico del marco. */
   h: number;
-  /** Modo imagen. */
+  /** Imagen opcional. */
   fileId?: string;
+  /** Postal en el centro o de fondo de todo el tablero. */
   imgMode: 'postal' | 'fondo';
-  cap: string;
-  /** Fondo de la hoja (texto/lápiz). `bgDim` va de 0 a 0.75. */
-  bgFileId?: string;
-  bgScope: 'hoja' | 'tablero';
+  /** Oscurecer la imagen de fondo, de 0 a 0.75. */
   bgDim: number;
+  /** Campos del formato anterior (v1). */
+  mode?: CenterMode;
+  cap?: string;
+  bgFileId?: string;
+  bgScope?: 'hoja' | 'tablero';
 };
 
 export type NoteKind = 'md' | 'voice' | 'draw' | 'img';
@@ -110,8 +133,25 @@ export type OrganicPage = PageBase & {
   style: OrganicStyle;
 };
 
+/** Tarea del día. */
+export type DailyTask = { id: string; text: string; done: boolean };
+
+/**
+ * Tareas diarias (una sola por cuenta, id `tareas-diarias`). Cada día, a la hora `resetAt`
+ * (hora local `HH:MM`), las tareas se desmarcan o se borran según `resetMode`.
+ */
+export type DailiesPage = PageBase & {
+  kind: 'dailies';
+  tasks: DailyTask[];
+  /** Sin hora elegida no se reinicia sola (la app pide elegirla). */
+  resetAt: string | null;
+  resetMode: 'uncheck' | 'clear';
+  /** Último reinicio (ISO). */
+  lastReset: string;
+};
+
 /** Cualquier documento de página guardado. */
-export type AnyPage = Page | OrganicPage;
+export type AnyPage = Page | OrganicPage | DailiesPage;
 export type PageKind = AnyPage['kind'];
 
 export type Settings = {

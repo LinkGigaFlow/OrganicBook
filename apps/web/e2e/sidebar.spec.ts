@@ -130,7 +130,7 @@ test('en celular la barra lateral es un cajón que se cierra al tocar fuera', as
   await page.locator('.scrim').click({ position: { x: 370, y: 400 } });
   await expect(tree(page)).toBeHidden();
   await menu.click();
-  await tree(page).getByRole('button', { name: 'Diario', exact: true }).click();
+  await tree(page).getByRole('button', { name: 'Proyectos', exact: true }).click();
   await expect(tree(page)).toBeHidden();
-  await expect(titleBox(page)).toHaveText('Diario');
+  await expect(titleBox(page)).toHaveText('Proyectos');
 });

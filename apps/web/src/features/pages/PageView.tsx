@@ -165,13 +165,13 @@ export function PageView({ page }: { page: AnyPage }) {
           />
           <BlockBar editor={editor} />
         </>
-      ) : (
+      ) : page.kind === 'organic' ? (
         <OrganicView
           page={page}
           getTitle={() => title.current?.textContent ?? ''}
           setTitle={setTitle}
         />
-      )}
+      ) : null}
 
       {iconMenu ? (
         <Popover anchor={iconMenu} label="Icono" onClose={() => setIconMenu(null)}>

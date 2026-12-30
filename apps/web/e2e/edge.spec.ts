@@ -23,7 +23,7 @@ test('escribir y cambiar de página de inmediato no pierde lo escrito', async ({
   await newPage(page, 'Rápida');
   await page.keyboard.type('texto escrito justo antes de cambiar');
   // Sin esperar el guardado (350 ms): se cambia de página.
-  await goTo(page, 'Diario');
+  await goTo(page, 'Proyectos');
   await goTo(page, 'Rápida');
   await expect(editor(page)).toContainText('texto escrito justo antes de cambiar');
 });
@@ -43,7 +43,7 @@ test('cambiar el título y salir de inmediato lo guarda', async ({ page }) => {
   await titleBox(page).click();
   await page.keyboard.press('End');
   await page.keyboard.type(' y nuevo');
-  await goTo(page, 'Diario');
+  await goTo(page, 'Proyectos');
   await openSidebar(page);
   await expect(
     tree(page).getByRole('button', { name: 'Viejo y nuevo', exact: true }),
@@ -127,7 +127,7 @@ test('eliminar la última página deja una página nueva (nunca queda vacía la 
   page,
 }) => {
   await openSidebar(page);
-  for (const t of ['Bienvenido a Cuaderno', 'Proyectos', 'Diario']) {
+  for (const t of ['Bienvenido a Cuaderno', 'Proyectos']) {
     await goTo(page, t);
     await page.getByRole('button', { name: 'Opciones de página' }).click();
     await page.getByRole('menuitem', { name: 'Eliminar página' }).click();
@@ -173,5 +173,25 @@ test('en celular todas las zonas táctiles miden al menos 44 px', async ({ page 
   expect(await smallTargets(page)).toEqual([]);
   await page.getByRole('button', { name: 'Nuevo cuaderno orgánico' }).click();
   await expect(page.locator('.board')).toBeVisible();
+  expect(await smallTargets(page)).toEqual([]); // Diario (calendario) y tareas diarias.
+  await openSidebar(page);
+  await page.getByRole('button', { name: 'Diario', exact: true }).click();
+  await expect(page.locator('.cal')).toBeVisible();
   expect(await smallTargets(page)).toEqual([]);
+  await openSidebar(page);
+  await page.getByRole('button', { name: /^Tareas diarias/ }).click();
+  await page.getByRole('textbox', { name: 'Nueva tarea' }).fill('Estudiar');
+  await page.keyboard.press('Enter');
+  expect(await smallTargets(page)).toEqual([]);
+  // Editor del centro (imagen, lápiz y texto en un solo menú).
+  await openSidebar(page);
+  await page.getByRole('button', { name: 'Nuevo cuaderno orgánico' }).click();
+  await page.getByTestId('board').getByRole('button', { name: 'Tema central' }).click();
+  for (const t of ['Imagen', 'Lápiz', 'Texto']) {
+    await page
+      .getByRole('radiogroup', { name: 'Qué editar del centro' })
+      .getByRole('radio', { name: t })
+      .click();
+    expect(await smallTargets(page)).toEqual([]);
+  }
 });
