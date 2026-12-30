@@ -438,6 +438,10 @@
   #icon:hover {
     background: var(--hover);
   }
+  .title-h {
+    font: inherit;
+    margin: 0;
+  }
   #title {
     font-size: clamp(30px, 5vw, 42px);
     line-height: 1.12;
@@ -539,6 +543,27 @@
     margin: 0.32em 2px 0 3px;
     accent-color: var(--ac);
     cursor: pointer;
+  }
+  .blocks .ck-hit {
+    display: flex;
+    flex: none;
+    cursor: pointer;
+  }
+  @media (max-width: 860px), (pointer: coarse) {
+    .blocks .ck {
+      width: 24px;
+      height: 24px;
+      margin-top: 0.16em;
+    }
+  }
+  @media (pointer: coarse) {
+    /* Zona táctil de 44 px sin mover el texto: el margen negativo compensa el relleno. */
+    .blocks .ck-hit {
+      padding: 13px;
+      margin: -13px -13px -13px -13px;
+      position: relative;
+      z-index: 1;
+    }
   }
   .blocks .todo-text {
     flex: 1;
@@ -2071,6 +2096,21 @@
     }
     .hd {
       height: 44px;
+    }
+    /* Árbol de páginas y búsqueda en el cajón. */
+    .search {
+      height: 44px;
+    }
+    .search input {
+      align-self: stretch;
+    }
+    .row .tw,
+    .row .add {
+      width: 44px;
+      height: 44px;
+    }
+    .row .rl {
+      min-height: 44px;
     }
   }
   /* Inputs de 16 px como mínimo: iOS no hace zoom al enfocarlos. */

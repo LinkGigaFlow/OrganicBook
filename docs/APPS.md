@@ -47,8 +47,13 @@ npm run app:desktop   # instaladores de escritorio en apps/web/src-tauri/target/
 Requisitos:
 
 - **Android:** JDK 21 y Android SDK (plataforma 37, build-tools 37). `ANDROID_HOME` apuntando al SDK.
-- **iOS:** un Mac con Xcode 16+. `npx cap sync ios` (en Windows falla al crear enlaces simbólicos: se hace en el Mac) y luego `npx cap open ios`.
+- **iOS:** un Mac con Xcode 16+. `npx cap sync ios` (en Windows necesita el Modo de desarrollador para crear enlaces simbólicos; si no, se hace en el Mac) y luego `npx cap open ios`.
 - **Escritorio:** Rust estable. En Windows, Visual Studio Build Tools con C++; en macOS, Xcode Command Line Tools; en Linux, `libwebkit2gtk-4.1-dev`, `libsoup-3.0-dev` y los paquetes de la [guía de Tauri](https://tauri.app/start/prerequisites/). Cada sistema compila sus propios instaladores.
+  Desde Windows o macOS, los paquetes de Linux (`.deb` y `.AppImage`) se pueden compilar con Docker:
+
+  ```sh
+  docker build -f docker/tauri-linux/Dockerfile -o out/linux .
+  ```
 
 ## Verificar dentro de la app
 

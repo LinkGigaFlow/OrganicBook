@@ -61,7 +61,7 @@ export function OrganicView({ page, getTitle, setTitle }: Props) {
       try {
         ids.push(await storeImage(f));
       } catch {
-        toast('No pude leer esa imagen');
+        toast('No se pudo leer esa imagen');
       }
     }
     return ids;

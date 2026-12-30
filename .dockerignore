@@ -8,3 +8,8 @@
 apps/api
 prototype
 docs
+**/target
+**/.gradle
+apps/web/android/app/build
+apps/web/ios/App/App/public
+out

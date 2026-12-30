@@ -4,6 +4,7 @@ import { createSubpage } from '../../app/actions';
 import { useAppStore } from '../../app/store';
 import { type AnchorRect, Popover } from '../../components/ui/Popover';
 import { registerFlush } from '../../lib/flush';
+import { journal } from '../../lib/journal';
 import { pages } from '../../lib/pages';
 import { OrganicView } from '../organic/OrganicView';
 import { BlockBar } from './BlockBar';
@@ -36,7 +37,7 @@ const TITLE_DELAY = 300;
 /** Página de bloques: icono, título editable y editor. Se monta de nuevo al cambiar de página. */
 export function PageView({ page }: { page: AnyPage }) {
   const editor = useRef<BlockEditorHandle>(null);
-  const title = useRef<HTMLHeadingElement>(null);
+  const title = useRef<HTMLDivElement>(null);
   const [iconMenu, setIconMenu] = useState<AnchorRect | null>(null);
   const openPage = useAppStore((s) => s.openPage);
   const focusTitleFor = useAppStore((s) => s.focusTitleFor);
@@ -63,10 +64,22 @@ export function PageView({ page }: { page: AnyPage }) {
   useEffect(() => {
     const f = flushTitle.current;
     const off = registerFlush(f);
-    return () => {
-      off();
+    // Al cerrar o recargar la pestaña (o pasar a otra app) el título se guarda ya.
+    const onHide = () => {
+      if (pendingTitle.current !== null) journal(page.id, { title: pendingTitle.current });
       void f();
     };
+    const onVisibility = () => document.visibilityState === 'hidden' && onHide();
+    window.addEventListener('pagehide', onHide);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      off();
+      window.removeEventListener('pagehide', onHide);
+      document.removeEventListener('visibilitychange', onVisibility);
+      void f();
+    };
+    // PageView se monta de nuevo para cada página (key = id): page.id no cambia aquí.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -105,29 +118,34 @@ export function PageView({ page }: { page: AnyPage }) {
       >
         {page.icon}
       </button>
-      <h1
-        id="title"
-        ref={title}
-        contentEditable
-        suppressContentEditableWarning
-        spellCheck
-        role="textbox"
-        aria-label="Título de la página"
-        data-ph="Sin título"
-        onInput={onTitleInput}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
+      {/* El título es un encabezado que contiene el cuadro editable (h1 no admite role=textbox). */}
+      <h1 className="title-h">
+        <div
+          id="title"
+          ref={title}
+          contentEditable
+          suppressContentEditableWarning
+          spellCheck
+          role="textbox"
+          aria-label="Título de la página"
+          data-ph="Sin título"
+          onInput={onTitleInput}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              void flushTitle.current(); // el título queda guardado al terminar de escribirlo
+              if (page.kind === 'page') editor.current?.focusStart();
+              else e.currentTarget.blur();
+            }
+          }}
+          onBlur={() => void flushTitle.current()}
+          onPaste={(e) => {
             e.preventDefault();
-            if (page.kind === 'page') editor.current?.focusStart();
-            else e.currentTarget.blur();
-          }
-        }}
-        onPaste={(e) => {
-          e.preventDefault();
-          const text = e.clipboardData.getData('text/plain').replace(/\s+/g, ' ');
-          document.execCommand('insertText', false, text);
-        }}
-      />
+            const text = e.clipboardData.getData('text/plain').replace(/\s+/g, ' ');
+            document.execCommand('insertText', false, text);
+          }}
+        />
+      </h1>
 
       {page.kind === 'page' ? (
         <>
@@ -135,6 +153,7 @@ export function PageView({ page }: { page: AnyPage }) {
             ref={editor}
             initialBlocks={initialBlocks}
             onSave={(blocks) => pages.update(page.id, { blocks })}
+            onUnload={(blocks) => journal(page.id, { blocks })}
             createSubpage={() => createSubpage(page.id)}
             openSubpage={(id) => openPage(id, { focusTitle: true })}
           />

@@ -6,10 +6,12 @@ import { useSyncRuntime } from '../lib/sync/runtime';
 import { useSyncStore } from '../lib/sync/store';
 import { VoiceBubble } from '../features/voice/VoiceBubble';
 import { db } from '../lib/db';
+import { recoverJournal } from '../lib/journal';
 import { childrenOf, isAlive, pages as repo } from '../lib/pages';
 import { PageView } from '../features/pages/PageView';
 import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
+import { newRootPage } from './actions';
 import { useAppStore } from './store';
 
 export function App() {
@@ -22,7 +24,13 @@ export function App() {
   const setDrawer = useAppStore((s) => s.setDrawer);
 
   useEffect(() => {
-    void repo.seedIfEmpty().finally(() => setSeeded(true));
+    void recoverJournal(
+      async (id) => !!(await db.pages.get(id)),
+      (id, patch) => repo.update(id, patch),
+    )
+      .catch(() => 0)
+      .then(() => repo.seedIfEmpty())
+      .finally(() => setSeeded(true));
   }, []);
 
   const alive = (all ?? []).filter(isAlive);
@@ -42,7 +50,11 @@ export function App() {
       if (cancelled) return;
       if (list.some((p) => p.id === currentId && isAlive(p))) return; // aún cargando
       const first = childrenOf(list, null)[0];
-      const id = first ? first.id : (await repo.create(null)).id;
+      if (first) {
+        useAppStore.getState().openPage(first.id);
+        return;
+      }
+      const id = await newRootPage();
       if (!cancelled) useAppStore.getState().openPage(id);
     })();
     return () => {
@@ -55,7 +67,8 @@ export function App() {
       <Sidebar pages={alive} currentId={current?.id ?? null} />
       <div className="scrim" onClick={() => setDrawer(false)} aria-hidden="true" />
       <main>
-        {current ? (
+        {/* Se espera a recuperar lo anotado al cerrar: el editor abre con lo último escrito. */}
+        {current && seeded ? (
           <>
             <TopBar pages={alive} page={current} />
             {/* Si la página cambió en otro dispositivo, se vuelve a abrir con lo nuevo. */}

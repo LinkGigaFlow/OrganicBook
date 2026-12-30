@@ -76,6 +76,7 @@ export function blocksToMarkdown(blocks: Block[], titleOf: TitleLookup = () => u
     out.push((isList && prevList ? '' : '\n') + line);
     prevList = isList;
   }
+  if (!out.length) return '';
   return out.join('\n').replace(/^\n+/, '') + '\n';
 }
 

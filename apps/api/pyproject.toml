@@ -19,7 +19,8 @@ dependencies = [
 whisper = ["faster-whisper>=1.1"]
 dev = [
   "pytest>=8.3",
-  "httpx>=0.28",
+  # Cliente de TestClient (Starlette dejó httpx por httpx2).
+  "httpx2>=2.18",
 ]
 
 [build-system]
@@ -32,4 +33,5 @@ include = ["app*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
-filterwarnings = ["ignore::DeprecationWarning:httpx.*"]
+# Cualquier aviso nuevo hace fallar las pruebas: así no se acumulan.
+filterwarnings = ["error"]

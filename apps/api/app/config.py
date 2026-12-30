@@ -18,7 +18,7 @@ class Settings:
     )
     # JWT: en producción JWT_SECRET debe ser un secreto largo y aleatorio.
     jwt_secret: str = field(
-        default_factory=lambda: os.environ.get("JWT_SECRET", "solo-para-desarrollo-cambiar")
+        default_factory=lambda: os.environ.get("JWT_SECRET", "solo-para-desarrollo-local-cambiar-en-produccion")
     )
     access_minutes: int = field(
         default_factory=lambda: int(os.environ.get("ACCESS_TOKEN_MINUTES", "15"))

@@ -1,6 +1,7 @@
 import type { Center, Note, OrganicPage } from '@cuaderno/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { registerFlush } from '../../lib/flush';
+import { journal } from '../../lib/journal';
 import { pages } from '../../lib/pages';
 
 const SAVE_DELAY = 300;
@@ -55,7 +56,13 @@ export function useOrganicDoc(initial: OrganicPage) {
 
   useEffect(() => {
     const off = registerFlush(save);
-    const onHide = () => void save();
+    const onHide = () => {
+      if (dirty.current) {
+        const d = ref.current;
+        journal(d.id, { center: d.center, notes: d.notes, style: d.style });
+      }
+      void save();
+    };
     window.addEventListener('pagehide', onHide);
     document.addEventListener('visibilitychange', onHide);
     return () => {

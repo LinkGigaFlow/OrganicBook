@@ -48,6 +48,21 @@ export async function deleteAndNavigate(id: string): Promise<void> {
     ? all.find((p) => p.id === target.parentId && !p.deletedAt)
     : undefined;
   let next = parent?.id ?? childrenOf(all, null).find((p) => !removed.has(p.id))?.id;
-  if (!next) next = (await pages.create(null)).id;
+  if (!next) next = await newRootPage();
   useAppStore.getState().openPage(next);
+}
+
+/** Página que se está creando porque no quedaba ninguna. */
+let creating: Promise<string> | null = null;
+
+/**
+ * Crea una página raíz cuando no queda ninguna. Si ya se está creando (al eliminar la última,
+ * la app y la acción de eliminar lo notan a la vez) devuelve la misma: nunca crea dos.
+ */
+export function newRootPage(): Promise<string> {
+  creating ??= pages
+    .create(null)
+    .then((p) => p.id)
+    .finally(() => (creating = null));
+  return creating;
 }

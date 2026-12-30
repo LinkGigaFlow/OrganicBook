@@ -1,9 +1,9 @@
 import { inlineMd, inlineToMd, mdLineToHtml, sanitizeInline } from './html';
 
 describe('sanitizeInline', () => {
-  it('deja solo las etiquetas permitidas', () => {
+  it('deja solo las etiquetas permitidas (el contenido de <script> se descarta)', () => {
     expect(sanitizeInline('<strong>a</strong><em>b</em><script>x</script><u>c</u>')).toBe(
-      '<b>a</b><i>b</i>x<u>c</u>',
+      '<b>a</b><i>b</i><u>c</u>',
     );
   });
 

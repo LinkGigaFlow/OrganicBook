@@ -142,7 +142,7 @@ def test_html_del_cliente_no_cambia():
         assert sanitize_inline(s) == s
     assert sanitize_inline(samples[3]) == 'Espacio&nbsp;duro y &amp; "comillas"'
     doc = {"center": {"html": "<b>a</b><div>b</div>", "cap": "<i>c</i>"}, "notes": [{"cap": "<x>d</x>"}]}
-    assert sanitize_doc(doc) == {"center": {"html": "<b>a</b>b", "cap": "<i>c</i>"}, "notes": [{"cap": "d"}]}
+    assert sanitize_doc(doc) == {"center": {"html": "<b>a</b><br>b", "cap": "<i>c</i>"}, "notes": [{"cap": "d"}]}
 
 
 def test_exportar_markdown(client):

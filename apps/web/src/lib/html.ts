@@ -19,6 +19,7 @@ const ALLOWED: Record<string, string> = {
 };
 
 const SAFE_URL = /^https?:\/\//i;
+const DROP_CONTENT = new Set(['SCRIPT', 'STYLE', 'TEMPLATE', 'IFRAME', 'OBJECT', 'NOSCRIPT']);
 
 /** Limpia HTML en línea dejando solo las etiquetas permitidas. */
 export function sanitizeInline(html: string | undefined | null): string {
@@ -34,6 +35,8 @@ export function sanitizeInline(html: string | undefined | null): string {
       }
       if (n.nodeType !== Node.ELEMENT_NODE) continue;
       const el = n as HTMLElement;
+      // Código o estilos pegados: se descartan con su contenido (igual que el servidor).
+      if (DROP_CONTENT.has(el.tagName)) continue;
       if (el.tagName === 'SPAN' && el.classList.contains('tex')) {
         const s = document.createElement('span');
         s.className = 'tex';
@@ -80,13 +83,24 @@ export function sanitizeInline(html: string | undefined | null): string {
 export const INLINE_TEX = /(^|[^\\$\w])\$([^\s$<>](?:[^$<>]*?[^\s$<>])?)\$(?![\w$])/g;
 
 /** Formato en línea (sin código ni fórmulas) sobre texto escapado. */
+/* eslint-disable no-control-regex -- \x01-\x03 marcan los enlaces apartados */
 function mdMarks(text: string): string {
-  return text
-    .replace(/\*\*([^*<>]+)\*\*/g, '<b>$1</b>')
-    .replace(/(^|[^*\w])\*([^*<>\s][^*<>]*)\*(?!\*)/g, '$1<i>$2</i>')
-    .replace(/~~([^~<>]+)~~/g, '<s>$1</s>')
-    .replace(/\[([^\]<>]+)\]\((https?:\/\/[^)\s<>"]+)\)/g, '<a href="$2">$1</a>');
+  // Los enlaces van primero (su texto puede llevar formato) y se apartan con marcadores para
+  // que la URL no reciba formato.
+  const hrefs: string[] = [];
+  const withLinks = text.replace(
+    /\[([^\]<>]+)\]\((https?:\/\/[^)\s<>"]+)\)/g,
+    (_m, label: string, url: string) => `\x01${hrefs.push(url) - 1}\x02${label}\x03`,
+  );
+  return withLinks
+    .replace(/\*\*([^*<>\x01-\x03]+)\*\*/g, '<b>$1</b>')
+    .replace(/(^|[^*\w])\*([^*<>\s\x01-\x03][^*<>\x01-\x03]*)\*(?!\*)/g, '$1<i>$2</i>')
+    .replace(/~~([^~<>\x01-\x03]+)~~/g, '<s>$1</s>')
+    .replace(/\x01(\d+)\x02([^\x03]*)\x03/g, (_m, i: string, label: string) => {
+      return `<a href="${hrefs[Number(i)]}">${label}</a>`;
+    });
 }
+/* eslint-enable no-control-regex */
 
 /** Separa las fórmulas `$...$` (su contenido no recibe formato) del resto del texto. */
 function texAndMarks(text: string): string {

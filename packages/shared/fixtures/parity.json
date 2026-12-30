@@ -1,0 +1,242 @@
+{
+  "description": "Casos que el cliente (apps/web/src/lib) y el servidor (apps/api/app) deben resolver igual. Lo prueban apps/web/src/lib/parity.test.ts y apps/api/tests/test_parity.py.",
+  "sanitize": [
+    {
+      "in": "",
+      "out": ""
+    },
+    {
+      "in": "texto simple",
+      "out": "texto simple"
+    },
+    {
+      "in": "<b>negrita</b> <i>cursiva</i> <code>a &lt; b</code> <s>t</s> <u>s</u>",
+      "out": "<b>negrita</b> <i>cursiva</i> <code>a &lt; b</code> <s>t</s> <u>s</u>"
+    },
+    {
+      "in": "<strong>a</strong><em>b</em><del>c</del><strike>d</strike>",
+      "out": "<b>a</b><i>b</i><s>cd</s>"
+    },
+    {
+      "in": "<a href=\"https://ok.cl/x?a=1&amp;b=2\">ok</a>",
+      "out": "<a href=\"https://ok.cl/x?a=1&amp;b=2\">ok</a>"
+    },
+    {
+      "in": "<a href=\"javascript:alert(1)\">x</a>",
+      "out": "x"
+    },
+    {
+      "in": "<a href=\"/relativo\">r</a>",
+      "out": "r"
+    },
+    {
+      "in": "<a>sin href</a>",
+      "out": "sin href"
+    },
+    {
+      "in": "<b onclick=\"x\" style=\"color:red\">a</b>",
+      "out": "<b>a</b>"
+    },
+    {
+      "in": "<script>alert(1)</script>fin",
+      "out": "fin"
+    },
+    {
+      "in": "<img src=x onerror=alert(1)>después",
+      "out": "después"
+    },
+    {
+      "in": "<span class=\"tex\" data-tex=\"x^2\"></span>",
+      "out": "<span class=\"tex\" data-tex=\"x^2\"></span>"
+    },
+    {
+      "in": "<span class=\"tex\" data-tex=\"a &lt; b &amp; &quot;c&quot;\"></span>",
+      "out": "<span class=\"tex\" data-tex=\"a &lt; b &amp; &quot;c&quot;\"></span>"
+    },
+    {
+      "in": "<span class=\"tex\" data-tex=\"y\">basura</span>",
+      "out": "<span class=\"tex\" data-tex=\"y\"></span>"
+    },
+    {
+      "in": "<span style=\"x\">normal</span>",
+      "out": "normal"
+    },
+    {
+      "in": "uno<br>dos<br/>tres",
+      "out": "uno<br>dos<br>tres"
+    },
+    {
+      "in": "<div>uno</div><div>dos</div>",
+      "out": "uno<br>dos"
+    },
+    {
+      "in": "<p>a</p><p>b</p>",
+      "out": "a<br>b"
+    },
+    {
+      "in": "a&nbsp;b",
+      "out": "a&nbsp;b"
+    },
+    {
+      "in": "5 &gt; 3 &amp; 2 &lt; 4",
+      "out": "5 &gt; 3 &amp; 2 &lt; 4"
+    },
+    {
+      "in": "<b>a</b><b>b</b>",
+      "out": "<b>ab</b>"
+    },
+    {
+      "in": "<b><i>anidado</i></b>",
+      "out": "<b><i>anidado</i></b>"
+    },
+    {
+      "in": "<b>sin cerrar",
+      "out": "<b>sin cerrar</b>"
+    },
+    {
+      "in": "Ñandú 🦊 «comillas»",
+      "out": "Ñandú 🦊 «comillas»"
+    }
+  ],
+  "markdown": [
+    {
+      "name": "página vacía",
+      "page": {
+        "kind": "page",
+        "icon": "📄",
+        "title": "",
+        "blocks": []
+      },
+      "out": "# 📄 Sin título\n\n"
+    },
+    {
+      "name": "todos los bloques",
+      "page": {
+        "kind": "page",
+        "icon": "📓",
+        "title": "Notas",
+        "blocks": [
+          {
+            "id": "1",
+            "type": "h1",
+            "html": "Uno"
+          },
+          {
+            "id": "2",
+            "type": "h2",
+            "html": "Dos <i>it</i>"
+          },
+          {
+            "id": "3",
+            "type": "h3",
+            "html": "Tres"
+          },
+          {
+            "id": "4",
+            "type": "p",
+            "html": "Texto <b>b</b> <code>c</code> <s>s</s> <u>u</u> <a href=\"https://x.cl\">l</a> <span class=\"tex\" data-tex=\"E=mc^2\"></span>"
+          },
+          {
+            "id": "5",
+            "type": "p",
+            "html": ""
+          },
+          {
+            "id": "6",
+            "type": "bullet",
+            "html": "a"
+          },
+          {
+            "id": "7",
+            "type": "bullet",
+            "html": "b"
+          },
+          {
+            "id": "8",
+            "type": "num",
+            "html": "uno"
+          },
+          {
+            "id": "9",
+            "type": "num",
+            "html": "dos"
+          },
+          {
+            "id": "10",
+            "type": "todo",
+            "html": "hecha",
+            "checked": true
+          },
+          {
+            "id": "11",
+            "type": "todo",
+            "html": "pendiente",
+            "checked": false
+          },
+          {
+            "id": "12",
+            "type": "quote",
+            "html": "cita"
+          },
+          {
+            "id": "13",
+            "type": "code",
+            "html": "if (a &lt; b) {\n  x();\n}"
+          },
+          {
+            "id": "14",
+            "type": "divider"
+          },
+          {
+            "id": "15",
+            "type": "math",
+            "tex": "\\int_0^1 x\\,dx"
+          },
+          {
+            "id": "16",
+            "type": "img",
+            "fileId": "f1",
+            "cap": "Foto [1]",
+            "size": "m"
+          },
+          {
+            "id": "17",
+            "type": "draw",
+            "strokes": [],
+            "h": 480
+          },
+          {
+            "id": "18",
+            "type": "link",
+            "pageId": "hija"
+          },
+          {
+            "id": "19",
+            "type": "link",
+            "pageId": "borrada"
+          },
+          {
+            "id": "20",
+            "type": "p",
+            "html": "uno<br>dos y a&nbsp;b"
+          }
+        ]
+      },
+      "titles": {
+        "hija": "Hija",
+        "vacia": ""
+      },
+      "out": "# 📓 Notas\n\n# Uno\n\n## Dos *it*\n\n### Tres\n\nTexto **b** `c` ~~s~~ <u>u</u> [l](https://x.cl) $E=mc^2$\n\n- a\n- b\n1. uno\n2. dos\n- [x] hecha\n- [ ] pendiente\n\n> cita\n\n```\nif (a < b) {\n  x();\n}\n```\n\n---\n\n$$\n\\int_0^1 x\\,dx\n$$\n\n![Foto 1](archivo:f1)\n\n*(dibujo a mano)*\n\n→ Hija\n\n→ Página eliminada\n\nuno<br>dos y a b\n"
+    },
+    {
+      "name": "cuaderno orgánico",
+      "page": {
+        "kind": "organic",
+        "icon": "🌀",
+        "title": "Viaje",
+        "notes": []
+      },
+      "out": "# 🌀 Viaje\n\n"
+    }
+  ]
+}

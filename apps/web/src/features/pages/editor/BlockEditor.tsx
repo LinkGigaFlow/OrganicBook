@@ -9,6 +9,7 @@ import { IconGrip } from '../../../components/ui/icons';
 import { type AnchorRect, Popover } from '../../../components/ui/Popover';
 import { blocksToMarkdown, markdownToBlocks } from '../../../lib/markdown';
 import { registerFlush } from '../../../lib/flush';
+import { onUnloadSave } from '../../../lib/journal';
 import { norm, uid } from '../../../lib/text';
 import { toast } from '../../../components/ui/toast-store';
 import { isImage, storeImage } from '../../../lib/files';
@@ -54,6 +55,8 @@ export type BlockEditorHandle = {
 type Props = {
   initialBlocks: Block[];
   onSave: (blocks: Block[]) => Promise<void> | void;
+  /** Al cerrar u ocultar la pestaña con cambios sin guardar: se anotan de forma síncrona. */
+  onUnload?: (blocks: Block[]) => void;
   /** Crea una subpágina y devuelve su id. */
   createSubpage: () => Promise<string>;
   /** Abre la subpágina recién creada desde el menú `/`. */
@@ -109,7 +112,7 @@ function topBlockElement(view: EditorView, el: Element | null): HTMLElement | nu
 }
 
 export const BlockEditor = forwardRef<BlockEditorHandle, Props>(function BlockEditor(
-  { initialBlocks, onSave, createSubpage, openSubpage },
+  { initialBlocks, onSave, onUnload, createSubpage, openSubpage },
   ref,
 ) {
   const wrap = useRef<HTMLDivElement>(null);
@@ -140,6 +143,18 @@ export const BlockEditor = forwardRef<BlockEditorHandle, Props>(function BlockEd
     if (ed) await onSaveRef.current(docToBlocks(ed.state.doc, ed.schema));
   }, []);
   useEffect(() => registerFlush(flush), [flush]);
+  const onUnloadRef = useRef(onUnload);
+  useEffect(() => {
+    onUnloadRef.current = onUnload;
+  });
+  useEffect(
+    () =>
+      onUnloadSave(() => {
+        const ed = pending.current;
+        if (ed && onUnloadRef.current) onUnloadRef.current(docToBlocks(ed.state.doc, ed.schema));
+      }),
+    [],
+  );
 
   /* ---------- imágenes ---------- */
   const fileInput = useRef<HTMLInputElement>(null);
@@ -154,7 +169,7 @@ export const BlockEditor = forwardRef<BlockEditorHandle, Props>(function BlockEd
       try {
         ids.push(await storeImage(f));
       } catch {
-        toast('No pude leer esa imagen');
+        toast('No se pudo leer esa imagen');
       }
     }
     const ed = editorRef.current;

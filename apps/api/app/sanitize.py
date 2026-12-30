@@ -6,13 +6,16 @@ Todo lo demás se quita conservando el texto.
 
 from __future__ import annotations
 
+import re
 from html import escape
 from html.parser import HTMLParser
 from typing import Any
 
 _SIMPLE = {"b": "b", "strong": "b", "i": "i", "em": "i", "code": "code", "s": "s", "del": "s",
            "strike": "s", "u": "u"}
-_DROP_CONTENT = {"script", "style", "template", "iframe", "object"}
+_DROP_CONTENT = {"script", "style", "template", "iframe", "object", "noscript"}
+# Bloques: entre uno y otro queda un salto de línea (como en el cliente).
+_BLOCKS = {"div", "p", "li"}
 
 
 class _Cleaner(HTMLParser):
@@ -45,6 +48,8 @@ class _Cleaner(HTMLParser):
         elif tag == "br":
             self.out.append("<br>")
         else:
+            if tag in _BLOCKS and self.out:
+                self.out.append("<br>")
             self.stack.append(None)
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
@@ -84,7 +89,8 @@ class _Cleaner(HTMLParser):
         for t in reversed(self.stack):
             if t and t != "#tex":
                 self.out.append(f"</{t}>")
-        return "".join(self.out)
+        # Une etiquetas vecinas iguales (<b>a</b><b>b</b> → <b>ab</b>), como el cliente.
+        return re.sub(r"</(b|i|s|u|code)><\1>", "", "".join(self.out))
 
 
 def sanitize_inline(html: str) -> str:

@@ -2,6 +2,7 @@
 
 
 import json
+import logging
 import re
 import uuid
 from collections.abc import Iterator
@@ -84,6 +85,10 @@ def create_app(
     transcriber: Transcriber | None = None,
     cfg: Settings = default_settings,
 ) -> FastAPI:
+    if len(cfg.jwt_secret.encode()) < 32:
+        logging.getLogger("cuaderno").warning(
+            "JWT_SECRET es muy corto (menos de 32 bytes): usa uno largo y aleatorio"
+        )
     app = FastAPI(title="Cuaderno API", version="1.0.0")
     app.add_middleware(
         CORSMiddleware,

@@ -28,15 +28,11 @@ export function SyncFooter() {
 
   return (
     <>
-      <button
-        type="button"
-        className="side-foot sync"
-        aria-label={`${session ? 'Cuenta' : 'Sincronizar'}: ${statusText(status, pending)}`}
-        onClick={() => setOpen(true)}
-      >
+      <button type="button" className="side-foot sync" onClick={() => setOpen(true)}>
         <i className={`dot ${dot}`} aria-hidden="true" />
         <span>
-          <b>{session ? session.email : 'Sincronizar'}</b>
+          {/* El nombre accesible es el texto visible (correo o "Sincronizar" y el estado). */}
+          <b>{session ? session.email : 'Sincronizar'}</b>{' '}
           <small>{statusText(status, pending)}</small>
         </span>
       </button>

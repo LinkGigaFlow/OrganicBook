@@ -95,20 +95,29 @@ export class SyncEngine {
       if (!entries.length) break;
       for (const e of entries) {
         seen.add(e.key);
+        // Tras un choque que dejó una copia, se sube lo combinado una vez más pero sin volver
+        // a combinar: así una página que otro dispositivo sigue editando no deja varias copias.
+        let merge = true;
         for (let round = 0; round < MAX_ROUNDS; round++) {
-          if (await this.pushPage(e.ref)) break;
+          const r = await this.pushPage(e.ref, merge);
+          if (r === 'done') break;
+          if (r === 'conflict') {
+            if (!merge) break;
+            merge = false;
+          }
         }
       }
     }
   }
 
-  /** Sube una página. Devuelve true si quedó al día (o no hay nada que subir). */
-  private async pushPage(id: string): Promise<boolean> {
+  /** Sube una página: 'done' si quedó al día, 'retry' si se combinó y hay que reintentar,
+   * 'conflict' si chocó y se guardó una copia. */
+  private async pushPage(id: string, merge = true): Promise<'done' | 'retry' | 'conflict'> {
     const key = `page:${id}`;
     const local = await this.d.pages.get(id);
     if (!local) {
       await this.d.outbox.delete(key);
-      return true;
+      return 'done';
     }
     const remote = await this.d.remote.get(id);
     const res = await this.api.putPage(local, remote?.version ?? 0);
@@ -121,10 +130,11 @@ export class SyncEngine {
           await this.d.outbox.delete(key);
         }
       });
-      return true;
+      return 'done';
     }
 
     // 409: el servidor tiene una versión más nueva. Se combina y se vuelve a intentar.
+    if (!merge) return 'conflict'; // queda en la cola para la próxima ronda
     const server = res.conflict;
     let copy: AnyPage | null = null;
     await this.d.transaction('rw', this.d.pages, this.d.remote, this.d.outbox, async () => {
@@ -149,7 +159,7 @@ export class SyncEngine {
     }
     const after = await this.d.pages.get(id);
     this.events.onRemotePage?.(id, after?.updatedAt ?? '');
-    return false;
+    return copy ? 'conflict' : 'retry';
   }
 
   /** Cambios del servidor desde la última vez (incluidas las páginas eliminadas). */

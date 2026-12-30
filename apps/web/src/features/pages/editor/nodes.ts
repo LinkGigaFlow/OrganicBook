@@ -58,7 +58,12 @@ export const Todo = Node.create({
       box.setAttribute('aria-label', 'Hecho');
       const content = document.createElement('div');
       content.className = 'todo-text';
-      dom.append(box, content);
+      // La casilla se ve chica, pero su zona táctil crece a 44 px en pantallas táctiles.
+      const hit = document.createElement('label');
+      hit.className = 'ck-hit';
+      hit.contentEditable = 'false';
+      hit.append(box);
+      dom.append(hit, content);
 
       let current = node;
       const sync = () => {
@@ -69,6 +74,7 @@ export const Todo = Node.create({
       sync();
 
       box.addEventListener('mousedown', (e) => e.preventDefault());
+      hit.addEventListener('mousedown', (e) => e.preventDefault());
       box.addEventListener('change', () => {
         const pos = typeof getPos === 'function' ? getPos() : undefined;
         if (pos === undefined) return;
@@ -89,8 +95,9 @@ export const Todo = Node.create({
           sync();
           return true;
         },
-        ignoreMutation: (m) => m.target === box || (m.type === 'attributes' && m.target === dom),
-        stopEvent: (e) => e.target === box,
+        ignoreMutation: (m) =>
+          m.target === box || m.target === hit || (m.type === 'attributes' && m.target === dom),
+        stopEvent: (e) => e.target === box || e.target === hit,
       };
     },
 });

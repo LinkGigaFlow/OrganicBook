@@ -120,6 +120,15 @@ export function mergePages(
 ): MergeResult {
   try {
     if (!base || local.kind !== server.kind) throw new Conflict();
+    // Borrar la página en un lado y editarla en el otro es un choque (no se pierde la edición).
+    const deletedIn = (side: AnyPage) => !base.deletedAt && !!side.deletedAt;
+    const meta = new Set(['updatedAt', 'version', 'deletedAt']);
+    const content = (p: AnyPage) =>
+      Object.fromEntries(Object.entries(p).filter(([k]) => !meta.has(k)));
+    const edited = (side: AnyPage) => !deepEqual(content(side), content(base));
+    if ((deletedIn(local) && edited(server)) || (deletedIn(server) && edited(local))) {
+      throw new Conflict();
+    }
     const out: Obj = { ...server };
     for (const f of FIELDS) {
       const v = merge3(base[f], local[f], server[f]);

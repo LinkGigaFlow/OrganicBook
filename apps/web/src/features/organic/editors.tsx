@@ -290,6 +290,7 @@ export function MdNoteEditor({
         ref={editor}
         initialBlocks={initial}
         onSave={onBlocks}
+        onUnload={onBlocks}
         createSubpage={createSubpage}
         openSubpage={openSubpage}
       />

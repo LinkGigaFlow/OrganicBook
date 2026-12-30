@@ -50,7 +50,7 @@ def env(tmp_path: Path) -> Iterator[dict]:
     db = Database(url)
     storage = MemoryStorage()
     tx = FakeTranscriber()
-    cfg = Settings(jwt_secret="secreto-de-prueba", max_upload_bytes=1024 * 1024)
+    cfg = Settings(jwt_secret="secreto-de-prueba-de-32-bytes-o-mas", max_upload_bytes=1024 * 1024)
     app = create_app(db=db, storage=storage, transcriber=tx, cfg=cfg)
     with TestClient(app) as client:
         yield {"client": client, "storage": storage, "tx": tx, "db": db, "cfg": cfg}

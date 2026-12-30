@@ -1,6 +1,7 @@
 import type { AnyPage, Block, OrganicPage, Page } from '@cuaderno/shared';
 import { organicInit } from '../features/organic/model';
 import { db, type CuadernoDB } from './db';
+import { settleJournal } from './journal';
 import { enqueue } from './sync/outbox';
 import { norm, strip, uid } from './text';
 
@@ -161,6 +162,7 @@ export class PageRepo {
 
   /** Guarda cambios de una página, con nueva versión y fecha. */
   async update(id: string, patch: PagePatch): Promise<void> {
+    const startedAt = Date.now();
     await this.d.transaction('rw', this.d.pages, async () => {
       const cur = await this.d.pages.get(id);
       if (!cur) return;
@@ -171,6 +173,8 @@ export class PageRepo {
         version: cur.version + 1,
       } as AnyPage);
     });
+    // Quedó guardado: lo anotado al cerrar para estos campos ya no hace falta.
+    settleJournal(id, Object.keys(patch), startedAt);
     await enqueue(this.d, 'page', [id]);
   }
 
