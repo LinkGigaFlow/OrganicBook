@@ -195,6 +195,28 @@ export const IconRing = () => (
     <circle cx="12" cy="12" r="2" />
   </Svg>
 );
+export const IconFolder = () => (
+  <Svg>
+    <path d="M3.5 18V6.5h6l2 2.5h9v9a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18z" />
+  </Svg>
+);
+export const IconFolderPlus = () => (
+  <Svg>
+    <path d="M3.5 18V6.5h6l2 2.5h9v9a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18z" />
+    <path d="M12 11.5v5M9.5 14h5" />
+  </Svg>
+);
+/** Dos hojas que pasan a ser una. */
+export const IconMerge = () => (
+  <Svg>
+    <path d="M6 4v4l6 5 6-5V4M12 13v7M9 17l3 3 3-3" />
+  </Svg>
+);
+export const IconSubpage = () => (
+  <Svg>
+    <path d="M6 4v9a2 2 0 0 0 2 2h10M14 11l4 4-4 4" />
+  </Svg>
+);
 export const IconMove = () => (
   <Svg>
     <path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3" />

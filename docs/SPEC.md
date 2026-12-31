@@ -89,6 +89,7 @@ type Block =
 type PageBase = { id: string; parentId: string | null; title: string; icon: string;
                   createdAt: string; updatedAt: string; version: number; deletedAt?: string };
 type Page = PageBase & { kind: 'page'; blocks: Block[];
+                         folder?: true;   // carpeta: título, icono y las páginas que tiene dentro
                          day?: string };  // hoja del Diario: 'AAAA-MM-DD', id = 'dia-AAAA-MM-DD'
 
 // Centro: un solo marco de ancho lógico 1000 × h (h sigue la proporción de la foto).
@@ -157,6 +158,15 @@ El editor de páginas funciona como Notion: bloques que se crean escribiendo Mar
 
 Plantillas LaTeX incluidas: fórmula cuadrática, matriz 2×2, sistema de ecuaciones, pasos alineados, derivada, integral definida, límite, sumatoria, probabilidad condicional y química (`\ce{2H2 + O2 -> 2H2O}`).
 
+## Carpetas
+
+- "Nueva carpeta" en la barra lateral, o dentro de otra carpeta. Al abrirla se ven las notas que contiene y botones para crear página, cuaderno orgánico o carpeta dentro.
+- Mover: arrastrar la nota en la barra lateral (con el dedo, mantener presionado 300 ms) hasta la carpeta. Mientras se arrastra una nota que está en una carpeta aparece una zona para sacarla. También con "Mover a una carpeta…" en las opciones de la página.
+- Una página que ya tiene subpáginas funciona como carpeta al soltar algo encima.
+- Soltar una nota sobre otra nota pregunta qué hacer: crear una carpeta con las dos, fusionarlas (solo páginas de bloques) o guardarla dentro como subpágina.
+- Fusionar agrega el contenido al final de la otra, con su título como subtítulo; las subpáginas y los enlaces pasan a la nota resultante.
+- Una carpeta no se puede mover dentro de sí misma. Si al sincronizar la madre ya no existe, o dos dispositivos cruzaron movimientos, la nota aparece en el nivel principal: nunca queda escondida.
+
 ## Diario y tareas diarias
 
 **Diario (calendario)**
@@ -197,6 +207,8 @@ El cuaderno orgánico es un tablero con un tema central y notas tipo post-it alr
 
 - Con mouse o lápiz se arrastra directo (desde 6 px de movimiento). Con el dedo: mantener presionado 240 ms y luego arrastrar; un deslizamiento rápido sigue desplazando la página.
 - Si al soltar el centro de la tarjeta queda a menos de 0,55 × su ancho de otra, se apilan; la de destino se marca con borde punteado mientras se arrastra.
+- Las imágenes (postales) solo se juntan con imágenes; notas, LaTeX, voz y lápiz se juntan entre sí. Si se suelta una postal sobre otra nota queda suelta encima y se avisa. Los montones antiguos que mezclaban ambas se separan al abrirlos, sin perder notas.
+- Un montón de postales muestra las fotos de las siguientes asomando detrás.
 - Un montón muestra la nota de arriba, hasta dos hojas asomando detrás con sus colores y un contador con el número de hojas. El montón entero se puede mover.
 
 **Lector**
@@ -205,12 +217,18 @@ El cuaderno orgánico es un tablero con un tema central y notas tipo post-it alr
 - En cada nota se puede editar el título, cambiar el color, moverla antes o después en el orden y eliminarla (con confirmación).
 - Editor según tipo: Markdown usa el mismo editor de bloques de las páginas; Lápiz usa el lienzo con los colores del tablero; Imagen permite cambiar la foto y escribir una descripción; Voz permite grabar (con transcripción en vivo), subir un audio (máx. 15 MB), quitarlo y editar la transcripción.
 
+- Las imágenes se ven como postal, con la descripción escrita en el borde. Al pasar de nota en nota, la siguiente entra deslizándose (0,6 s).
+
+**Montón de postales**
+
+- Se pasa de postal en postal ("Postal 2 de 3"): la que sale se levanta y se va hacia un lado (0,85 s) mientras aparece la siguiente debajo. Sin animación con movimiento reducido.
+
 **Modo cuaderno (al abrir un montón)**
 
 - Solo recorre las hojas del montón ("Hoja 2 de 3").
 - Aspecto de cuaderno de colegio: papel crema `#fffdf6` liso, sin líneas guía ni margen, con anillos de espiral a la izquierda.
 - Todo el texto escrito usa la misma letra que los títulos del cuaderno (manuscrita por defecto), en 1,4 em; los títulos de bloque van más grandes y el código sigue en monoespaciada.
-- Al pasar de hoja, una hoja gira 180° sobre el borde izquierdo (0,6 s) mostrando el título de la hoja anterior. Sin animación si el sistema pide movimiento reducido.
+- Al pasar de hoja, una hoja gira sobre el borde izquierdo (1 s) mostrando el título de la hoja anterior. Sin animación si el sistema pide movimiento reducido.
 - Botón "Sacar del montón": deja la nota suelta al lado. Si queda una sola hoja, el lector se cierra.
 
 ## Personalización y diseño adaptable

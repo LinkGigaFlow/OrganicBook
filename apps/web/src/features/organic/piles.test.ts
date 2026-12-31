@@ -7,6 +7,8 @@ import {
   groupsOf,
   moveGroup,
   moveInSequence,
+  canStack,
+  separatePostals,
   stackOnto,
   STACK_DISTANCE,
   takeOut,
@@ -111,5 +113,28 @@ describe('montones', () => {
       expect(notes.every((n) => n.x === first!.x && n.y === first!.y)).toBe(true);
       expect(Math.hypot(first!.x - 0.5, first!.y - 0.5)).toBeGreaterThan(0.3);
     }
+  });
+});
+
+describe('postales', () => {
+  const mixed = () =>
+    sample().map((n) => (n.id === 'b' || n.id === 'd' ? { ...n, kind: 'img' as const } : n));
+
+  it('las imágenes solo se juntan con imágenes; el resto, entre sí', () => {
+    const ns = mixed();
+    expect(canStack(ns, 'b', 'd')).toBe(true);
+    expect(canStack(ns, 'a', 'c')).toBe(true);
+    expect(canStack(ns, 'b', 'a')).toBe(false);
+    expect(stackOnto(ns, 'b', 'a')).toBe(ns);
+    expect(groupsOf(stackOnto(ns, 'd', 'b')).map((g) => g.notes.length)).toEqual([1, 2, 1]);
+  });
+
+  it('un montón mezclado de antes se separa sin perder notas', () => {
+    const old = mixed().map((n) => ({ ...n, g: 'b', x: 0.2, y: 0.2 }));
+    const out = separatePostals(old);
+    expect(ids(out)).toEqual(ids(old));
+    expect(out.map((n) => n.g)).toEqual(['a', 'b', 'a', 'b']);
+    expect(Math.hypot(out[1]!.x - out[0]!.x, out[1]!.y - out[0]!.y)).toBeGreaterThan(0.1);
+    expect(separatePostals(out)).toBe(out);
   });
 });

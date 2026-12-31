@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { registerFlush } from '../../lib/flush';
 import { journal } from '../../lib/journal';
 import { pages } from '../../lib/pages';
+import { separatePostals } from './model';
 
 const SAVE_DELAY = 300;
 
@@ -11,7 +12,10 @@ const SAVE_DELAY = 300;
  * con una pequeña espera (solo centro, notas y estilo: el título lo guarda la página).
  */
 export function useOrganicDoc(initial: OrganicPage) {
-  const [doc, setDoc] = useState(initial);
+  const [doc, setDoc] = useState(() => {
+    const notes = separatePostals(initial.notes);
+    return notes === initial.notes ? initial : { ...initial, notes };
+  });
   const ref = useRef(doc);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dirty = useRef(false);

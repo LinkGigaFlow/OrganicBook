@@ -9,13 +9,14 @@ import { toast } from '../components/ui/toast-store';
 import { db } from '../lib/db';
 import { flushPending } from '../lib/flush';
 import { pageToMarkdown } from '../lib/markdown';
-import { ancestryOf, descendantsOf } from '../lib/pages';
+import { ancestryOf, descendantsOf, inTree } from '../lib/pages';
 import {
   createOrganicAndOpen,
   createPageAndOpen,
   deleteAndNavigate,
   duplicateAndOpen,
 } from './actions';
+import { MoveDialog } from './FolderDialogs';
 import { useAppStore } from './store';
 
 /** Barra superior del calendario y de las tareas diarias (sin menú de página). */
@@ -57,7 +58,8 @@ export function ViewTop({ title, icon }: { title: string; icon: string }) {
   );
 }
 
-type Dialog = { kind: 'md'; text: string } | { kind: 'delete'; subpages: number } | null;
+type Dialog =
+  { kind: 'md'; text: string } | { kind: 'delete'; subpages: number } | { kind: 'move' } | null;
 
 export function TopBar({ pages, page }: { pages: AnyPage[]; page: AnyPage }) {
   const openPage = useAppStore((s) => s.openPage);
@@ -86,6 +88,7 @@ export function TopBar({ pages, page }: { pages: AnyPage[]; page: AnyPage }) {
     if (v === 'sub') await createPageAndOpen(page.id);
     if (v === 'osub') await createOrganicAndOpen(page.id);
     if (v === 'dup') await duplicateAndOpen(page.id);
+    if (v === 'move') setDialog({ kind: 'move' });
     if (v === 'del') setDialog({ kind: 'delete', subpages: descendantsOf(pages, page.id).length });
   };
 
@@ -184,6 +187,11 @@ export function TopBar({ pages, page }: { pages: AnyPage[]; page: AnyPage }) {
           <button type="button" role="menuitem" onClick={() => void act('osub')}>
             Nuevo cuaderno orgánico dentro
           </button>
+          {inTree(page) ? (
+            <button type="button" role="menuitem" onClick={() => void act('move')}>
+              Mover a una carpeta…
+            </button>
+          ) : null}
           <button type="button" role="menuitem" onClick={() => void act('dup')}>
             Duplicar página
           </button>
@@ -212,6 +220,10 @@ export function TopBar({ pages, page }: { pages: AnyPage[]; page: AnyPage }) {
             </button>
           </div>
         </Modal>
+      ) : null}
+
+      {dialog?.kind === 'move' ? (
+        <MoveDialog pages={pages} page={page} onClose={() => setDialog(null)} />
       ) : null}
 
       {dialog?.kind === 'delete' ? (

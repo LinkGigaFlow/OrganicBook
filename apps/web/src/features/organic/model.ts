@@ -374,12 +374,42 @@ export function moveGroup(notes: Note[], g: string, x: number, y: number): Note[
   return notes.map((n) => (n.g === g ? { ...n, x: nx, y: ny } : n));
 }
 
+const isPostal = (n: Pick<Note, 'kind'>) => n.kind === 'img';
+
+/** ¿Se pueden juntar? Las imágenes (postales) solo con imágenes; el resto, entre sí. */
+export function canStack(notes: Note[], a: string, b: string): boolean {
+  const one = notes.find((n) => n.g === a);
+  const two = notes.find((n) => n.g === b);
+  return !!one && !!two && a !== b && isPostal(one) === isPostal(two);
+}
+
+/**
+ * Montones de versiones anteriores que mezclaban imágenes con otras notas: las imágenes pasan a
+ * su propio montón de postales, en un espacio libre. Sin mezclas devuelve la misma lista.
+ */
+export function separatePostals(notes: Note[]): Note[] {
+  let out = notes;
+  for (const { notes: ns } of groupsOf(notes)) {
+    const imgs = ns.filter(isPostal);
+    const rest = ns.filter((n) => !isPostal(n));
+    if (!imgs.length || !rest.length) continue;
+    const [x, y] = freeSpot(out);
+    const inPile = new Set(ns.map((n) => n.id));
+    out = out.map((n) => {
+      if (!inPile.has(n.id)) return n;
+      return isPostal(n) ? { ...n, g: imgs[0]!.id, x, y } : { ...n, g: rest[0]!.id };
+    });
+  }
+  return out;
+}
+
 /**
  * Apila el grupo `moving` sobre `target`: las notas movidas toman su grupo y su posición y
- * quedan justo después de la última nota del montón destino.
+ * quedan justo después de la última nota del montón destino. Las postales solo se apilan con
+ * postales.
  */
 export function stackOnto(notes: Note[], moving: string, target: string): Note[] {
-  if (moving === target) return notes;
+  if (!canStack(notes, moving, target)) return notes;
   const dest = notes.find((n) => n.g === target);
   if (!dest) return notes;
   const moved = notes

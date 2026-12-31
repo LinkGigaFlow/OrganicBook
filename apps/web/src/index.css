@@ -261,6 +261,100 @@
   .row .add:focus-visible {
     opacity: 1;
   }
+  /* Arrastrar notas a una carpeta o sobre otra nota */
+  #tree .rl {
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .row.moving {
+    opacity: 0.4;
+  }
+  .row.into,
+  .toroot.into {
+    background: color-mix(in srgb, var(--ac) 16%, transparent);
+    box-shadow: inset 0 0 0 2px var(--ac);
+  }
+  .toroot {
+    margin: 6px 4px;
+    padding: 12px 10px;
+    border: 1px dashed var(--mute);
+    border-radius: 8px;
+    font-size: 13px;
+    color: var(--mute);
+    text-align: center;
+  }
+  .rowghost {
+    position: fixed;
+    z-index: 60;
+    transform: translate(12px, -120%) rotate(-2deg);
+    max-width: 220px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: var(--bg);
+    color: var(--ink);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.3);
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+  }
+  .choices {
+    display: grid;
+    gap: 6px;
+    max-height: 55vh;
+    overflow: auto;
+  }
+  .choices button,
+  .folder li button {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 52px;
+    padding: 10px 12px;
+    text-align: left;
+    border-radius: 12px;
+    background: var(--hover);
+  }
+  .choices .ico,
+  .choices i {
+    flex: none;
+    width: 22px;
+    font-style: normal;
+    text-align: center;
+  }
+  .choices span,
+  .folder li button > span:last-child {
+    display: grid;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .choices small,
+  .folder small {
+    color: var(--mute);
+    font-size: 13px;
+    font-weight: 400;
+  }
+  .folder ul {
+    list-style: none;
+    margin: 18px 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+    gap: 10px;
+  }
+  .folder .fi {
+    font-size: 24px;
+  }
+  .fnew {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
   .empty {
     color: var(--mute);
     font-size: 14px;
@@ -1570,20 +1664,20 @@
     overscroll-behavior: contain;
   }
   .rbody.inR {
-    animation: inR 0.22s ease;
+    animation: inR 0.6s cubic-bezier(0.22, 0.7, 0.25, 1);
   }
   .rbody.inL {
-    animation: inL 0.22s ease;
+    animation: inL 0.6s cubic-bezier(0.22, 0.7, 0.25, 1);
   }
   @keyframes inR {
     from {
-      transform: translateX(36px);
+      transform: translateX(45%) rotate(2deg);
       opacity: 0;
     }
   }
   @keyframes inL {
     from {
-      transform: translateX(-36px);
+      transform: translateX(-45%) rotate(-2deg);
       opacity: 0;
     }
   }
@@ -1953,10 +2047,9 @@
     inset: 0;
     z-index: 5;
     transform-origin: left center;
-    backface-visibility: hidden;
     pointer-events: none;
     padding: 22px 78px;
-    box-shadow: 0 0 30px rgba(0, 0, 0, 0.18);
+    box-shadow: 0 0 44px rgba(0, 0, 0, 0.32);
     animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1);
     animation-fill-mode: forwards;
   }
@@ -1971,20 +2064,21 @@
   .leaf.back {
     animation-name: turnB;
   }
+  /* De plana a perfil: más allá de 90° la hoja ya queda fuera del cuaderno, no se vería. */
   @keyframes turnF {
     from {
       transform: perspective(1800px) rotateY(0);
     }
     to {
-      transform: perspective(1800px) rotateY(-180deg);
+      transform: perspective(1800px) rotateY(-95deg);
     }
   }
   @keyframes turnB {
     from {
-      transform: perspective(1800px) rotateY(-180deg);
+      transform: perspective(1800px) rotateY(-95deg);
       opacity: 1;
     }
-    85% {
+    80% {
       opacity: 1;
     }
     to {
@@ -1998,6 +2092,91 @@
     }
     .leaf {
       padding-left: 56px;
+    }
+  }
+
+  /* Imágenes: postal con borde blanco; en un montón se pasa de postal en postal */
+  .rpostal {
+    width: fit-content;
+    min-width: min(320px, 100%);
+    max-width: 100%;
+    margin: 6px auto 0;
+    padding: 14px 14px 10px;
+    background: #fffdf7;
+    color: #2a2a2a;
+    border-radius: 3px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
+  }
+  .rpostal .rimg {
+    min-height: 120px;
+  }
+  .rpostal .rimg img,
+  .rpostal .rimg canvas {
+    display: block;
+    margin: 0 auto;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .rpostal .rcap:empty::before {
+    color: #757065;
+  }
+  .rcard.pc .rbody,
+  .pleaf {
+    padding: 20px clamp(18px, 5vw, 48px) 60px;
+  }
+  .rbody.inP .rpostal {
+    animation: postalIn 0.85s cubic-bezier(0.22, 0.7, 0.25, 1);
+  }
+  .pleaf {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    overflow: hidden;
+    pointer-events: none;
+    animation-timing-function: cubic-bezier(0.5, 0.05, 0.6, 1);
+    animation-fill-mode: forwards;
+  }
+  .pleaf.fwd {
+    animation-name: postalOutL;
+  }
+  .pleaf.back {
+    animation-name: postalOutR;
+  }
+  @keyframes postalIn {
+    from {
+      transform: scale(0.86) rotate(3deg);
+    }
+  }
+  @keyframes postalOutL {
+    20% {
+      transform: translate(1.5%, -8px) rotate(1.5deg);
+    }
+    to {
+      transform: translateX(-112%) rotate(-14deg);
+    }
+  }
+  @keyframes postalOutR {
+    20% {
+      transform: translate(-1.5%, -8px) rotate(-1.5deg);
+    }
+    to {
+      transform: translateX(112%) rotate(14deg);
+    }
+  }
+  .reader {
+    animation: readerIn 0.3s ease;
+  }
+  .rcard {
+    animation: rcardIn 0.4s cubic-bezier(0.22, 0.7, 0.25, 1);
+  }
+  @keyframes readerIn {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes rcardIn {
+    from {
+      transform: translateY(28px) scale(0.95);
     }
   }
 
@@ -2891,7 +3070,21 @@
     background: transparent;
     color: #2f4ba0;
   }
+  .layer.postal {
+    background: #fffdf7;
+    border-radius: 2px;
+    padding: 8px 8px 34px;
+  }
+  .layer.postal img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
   @media (max-width: 600px) {
+    .layer.postal {
+      padding: 6px 6px 26px;
+    }
     .pcap {
       font-size: 15px;
       height: 26px;

@@ -5,7 +5,7 @@ import { dayId, dayTitle } from './diary';
 import { db, type CuadernoDB } from './db';
 import { settleJournal } from './journal';
 import { enqueue } from './sync/outbox';
-import { norm, strip, uid } from './text';
+import { esc, norm, strip, uid } from './text';
 
 let lastTime = 0;
 /**
@@ -45,10 +45,30 @@ export function diaryDays(pages: AnyPage[]): Map<string, Page> {
   return out;
 }
 
-/** Hijas directas de `parentId`, en orden de creación. */
+/**
+ * Madre con la que una página aparece en el árbol. Normalmente es `parentId`; pasa al nivel
+ * principal si la madre ya no existe (se eliminó en otro dispositivo) o si dos movimientos sin
+ * conexión dejaron un ciclo (A dentro de B y B dentro de A): así ninguna nota queda escondida.
+ */
+function placeOf(byId: Map<string, AnyPage>, p: AnyPage): string | null {
+  const parent = p.parentId ? byId.get(p.parentId) : undefined;
+  if (!parent || !isAlive(parent)) return null;
+  const seen = [p.id];
+  let cur: AnyPage | undefined = parent;
+  while (cur && !seen.includes(cur.id)) {
+    seen.push(cur.id);
+    cur = cur.parentId ? byId.get(cur.parentId) : undefined;
+  }
+  // Ciclo que pasa por esta página: la de menor id queda como raíz.
+  if (cur?.id === p.id && seen.every((id) => id >= p.id)) return null;
+  return p.parentId;
+}
+
+/** Hijas directas de `parentId` (`null` = nivel principal), en orden de creación. */
 export function childrenOf(pages: AnyPage[], parentId: string | null): AnyPage[] {
+  const byId = new Map(pages.map((p) => [p.id, p]));
   return pages
-    .filter((p) => inTree(p) && p.parentId === parentId)
+    .filter((p) => inTree(p) && placeOf(byId, p) === parentId)
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
 }
 
@@ -77,6 +97,36 @@ export function ancestryOf(pages: AnyPage[], id: string): AnyPage[] {
     cur = cur.parentId ? byId.get(cur.parentId) : undefined;
   }
   return chain;
+}
+
+/** ¿Se puede mover `id` dentro de `parentId`? (No a sí misma, a una descendiente ni a donde ya está). */
+export function canMove(pages: AnyPage[], id: string, parentId: string | null): boolean {
+  const p = pages.find((x) => x.id === id);
+  if (!p || !inTree(p) || id === parentId) return false;
+  if (parentId === null) return p.parentId !== null;
+  const to = pages.find((x) => x.id === parentId);
+  if (!to || !inTree(to) || p.parentId === parentId) return false;
+  return !descendantsOf(pages, id).some((d) => d.id === parentId);
+}
+
+/** Páginas dentro de las que se puede mover `id`. */
+export const movePlaces = (pages: AnyPage[], id: string) =>
+  pages.filter((p) => canMove(pages, id, p.id));
+
+/** ¿Funciona como carpeta? Lo es, o ya tiene páginas dentro (p. ej. "Proyectos"). */
+export const isContainer = (pages: AnyPage[]) => (p: AnyPage) =>
+  (p.kind === 'page' && !!p.folder) || childrenOf(pages, p.id).length > 0;
+
+/** Solo se fusionan páginas de bloques (ni carpetas ni cuadernos orgánicos). */
+export const canMerge = (a: AnyPage, b: AnyPage) =>
+  a.kind === 'page' && b.kind === 'page' && !a.folder && !b.folder;
+
+const isBlank = (b: Block) => b.type === 'p' && !b.html.replace(/<br\s*\/?>/g, '').trim();
+
+/** Cambia los enlaces a la subpágina `from` por enlaces a `to`. */
+function relink(blocks: Block[], from: string, to: string): Block[] {
+  if (!blocks.some((b) => b.type === 'link' && b.pageId === from)) return blocks;
+  return blocks.map((b) => (b.type === 'link' && b.pageId === from ? { ...b, pageId: to } : b));
 }
 
 /** Código LaTeX de las fórmulas en línea de un HTML (para buscar). */
@@ -196,6 +246,75 @@ export class PageRepo {
     // Quedó guardado: lo anotado al cerrar para estos campos ya no hace falta.
     settleJournal(id, Object.keys(patch), startedAt);
     await enqueue(this.d, 'page', [id]);
+  }
+
+  /** Mueve una página a otra carpeta o página (`null` = nivel principal). */
+  async move(id: string, parentId: string | null): Promise<boolean> {
+    const moved = await this.d.transaction('rw', this.d.pages, async () => {
+      const all = await this.d.pages.toArray();
+      const cur = all.find((p) => p.id === id);
+      if (!cur || !canMove(all, id, parentId)) return false;
+      await this.d.pages.put({
+        ...cur,
+        parentId,
+        updatedAt: nowIso(),
+        version: cur.version + 1,
+      });
+      return true;
+    });
+    if (moved) await enqueue(this.d, 'page', [id]);
+    return moved;
+  }
+
+  /**
+   * Fusiona `id` al final de `targetId`: su título queda como subtítulo, sus subpáginas y los
+   * enlaces hacia ella pasan a la otra, y la original se elimina. Devuelve las páginas cambiadas
+   * (id → fecha), o `null` si no se puede.
+   */
+  async merge(id: string, targetId: string): Promise<Record<string, string> | null> {
+    const changed = await this.d.transaction('rw', this.d.pages, async () => {
+      const all = await this.d.pages.toArray();
+      const src = all.find((p) => p.id === id);
+      const dst = all.find((p) => p.id === targetId);
+      if (!src || !dst || src === dst || !inTree(src) || !inTree(dst)) return null;
+      if (src.kind !== 'page' || dst.kind !== 'page' || !canMerge(src, dst)) return null;
+      if (descendantsOf(all, id).some((d) => d.id === targetId)) return null;
+
+      const out: Record<string, string> = {};
+      const put = async (p: AnyPage) => {
+        const updatedAt = nowIso();
+        await this.d.pages.put({ ...p, updatedAt, version: p.version + 1 });
+        out[p.id] = updatedAt;
+      };
+      // Sin el enlace a la que desaparece ni los párrafos vacíos del final.
+      const head = dst.blocks.filter((b) => !(b.type === 'link' && b.pageId === id));
+      while (head.length && isBlank(head.at(-1)!)) head.pop();
+      const title: Block[] = src.title ? [{ id: uid(), type: 'h2', html: esc(src.title) }] : [];
+      const own = src.blocks.filter((b) => !(b.type === 'link' && b.pageId === targetId));
+      await put({ ...dst, blocks: [...head, ...title, ...own] });
+      for (const p of all) {
+        if (p === src || p === dst || !isAlive(p)) continue;
+        const next: AnyPage = p.parentId === id ? { ...p, parentId: targetId } : { ...p };
+        let touched = p.parentId === id;
+        if (next.kind === 'page') {
+          const blocks = relink(next.blocks, id, targetId);
+          touched ||= blocks !== next.blocks;
+          next.blocks = blocks;
+        } else if (next.kind === 'organic') {
+          next.notes = next.notes.map((n) => {
+            const blocks = n.blocks && relink(n.blocks, id, targetId);
+            if (blocks === n.blocks) return n;
+            touched = true;
+            return { ...n, blocks };
+          });
+        }
+        if (touched) await put(next);
+      }
+      await put({ ...src, deletedAt: nowIso() });
+      return out;
+    });
+    if (changed) await enqueue(this.d, 'page', Object.keys(changed));
+    return changed;
   }
 
   /** Copia la página (sin subpáginas) junto a la original, con bloques de id nuevo. */

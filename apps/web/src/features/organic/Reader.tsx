@@ -47,8 +47,31 @@ type Props = {
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** Duración de la animación de pasar hoja (ms). */
-const LEAF_MS = 600;
+/** Duración de la animación de pasar hoja y de pasar postal (ms). */
+const LEAF_MS = 1000;
+const POSTAL_MS = 850;
+
+/** Copia de la postal que sale, para animarla mientras aparece la siguiente. */
+type Snapshot = { canvas: HTMLCanvasElement | null; cap: string };
+
+function snapshotPostal(root: HTMLElement | null): Snapshot | undefined {
+  const el = root?.querySelector<HTMLElement>('.rpostal');
+  if (!el) return undefined;
+  const img = el.querySelector('img');
+  let canvas: HTMLCanvasElement | null = null;
+  if (img?.complete && img.naturalWidth && img.clientWidth) {
+    const k = Math.min(window.devicePixelRatio || 1, 2);
+    canvas = document.createElement('canvas');
+    canvas.width = Math.round(img.clientWidth * k);
+    canvas.height = Math.round(img.clientHeight * k);
+    canvas.style.width = `${img.clientWidth}px`;
+    canvas.style.height = `${img.clientHeight}px`;
+    canvas.getContext('2d')?.drawImage(img, 0, 0, canvas.width, canvas.height);
+  }
+  return { canvas, cap: el.querySelector('.rcap')?.textContent ?? '' };
+}
+
+type Leaf = { key: number; dir: number; title: string; postal?: Snapshot };
 
 /**
  * Lector: recorre centro → nota 1 → … → centro, con edición según el tipo. Con `pile`, es el
@@ -72,10 +95,13 @@ export function Reader({
   const count = sheets ? sheets.length : page.notes.length + 1;
   const i = Math.max(0, Math.min(index, count - 1));
   const note = sheets ? (sheets[i] ?? null) : i > 0 ? page.notes[i - 1]! : null;
+  /** Montón de imágenes: se pasa de postal en postal en vez de hojear un cuaderno. */
+  const postals = sheets?.[0]?.kind === 'img';
+  const unit = postals ? 'Postal' : 'Hoja';
   /** Posición de la primera nota en el recorrido (con el centro, las notas empiezan en 1). */
   const first = sheets ? 0 : 1;
   const [dir, setDir] = useState(0);
-  const [leaf, setLeaf] = useState<{ key: number; dir: number; title: string } | null>(null);
+  const [leaf, setLeaf] = useState<Leaf | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const card = useRef<HTMLDivElement>(null);
   const swipe = useRef<{ x: number; y: number } | null>(null);
@@ -88,7 +114,12 @@ export function Reader({
     setDir(d);
     if (sheets && !reducedMotion()) {
       const next = sheets[k] ?? null;
-      setLeaf({ key: Date.now(), dir: d, title: titleOf(d > 0 ? note : next) });
+      setLeaf({
+        key: Date.now(),
+        dir: d,
+        title: titleOf(d > 0 ? note : next),
+        postal: postals ? (snapshotPostal(card.current) ?? { canvas: null, cap: '' }) : undefined,
+      });
     }
     onIndex(k);
   };
@@ -163,7 +194,7 @@ export function Reader({
     doc.update((p) => ({ ...p, notes: takeOut(p.notes, note.id) }));
     const rest = sheets.filter((n) => n.id !== note.id);
     if (note.id === pile && rest[0]) onPile(rest[0].id);
-    toast('Nota sacada del montón');
+    toast(postals ? 'Postal sacada del montón' : 'Nota sacada del montón');
     setLeaf(null);
     if (sheets.length - 1 < 2) onClose();
     else onIndex(Math.min(i, sheets.length - 2));
@@ -207,11 +238,15 @@ export function Reader({
     >
       <div
         ref={card}
-        className={'rcard' + (sheets ? ' nb' : '')}
+        className={'rcard' + (postals ? ' pc' : sheets ? ' nb' : '')}
         role="dialog"
         aria-modal="true"
         aria-label={
-          sheets ? `Hoja ${i + 1} de ${count}` : note ? `Nota ${i} de ${count - 1}` : 'Tema central'
+          sheets
+            ? `${unit} ${i + 1} de ${count}`
+            : note
+              ? `Nota ${i} de ${count - 1}`
+              : 'Tema central'
         }
         tabIndex={-1}
         onTouchStart={(e) => {
@@ -258,7 +293,7 @@ export function Reader({
             }}
           />
           <span className="rpos" aria-live="polite">
-            {sheets ? `Hoja ${i + 1} de ${count}` : note ? `${i} de ${count - 1}` : 'Centro'}
+            {sheets ? `${unit} ${i + 1} de ${count}` : note ? `${i} de ${count - 1}` : 'Centro'}
           </span>
           <button type="button" aria-label="Volver al cuaderno" onClick={onClose}>
             <IconClose />
@@ -322,12 +357,39 @@ export function Reader({
         <div className="rstage">
           <div
             key={note?.id ?? 'center'}
-            className={'rbody' + (!sheets && dir > 0 ? ' inR' : !sheets && dir < 0 ? ' inL' : '')}
+            className={
+              'rbody' +
+              (!sheets && dir > 0
+                ? ' inR'
+                : !sheets && dir < 0
+                  ? ' inL'
+                  : postals && leaf
+                    ? ' inP'
+                    : '')
+            }
             data-testid="reader-body"
           >
             {body}
           </div>
-          {leaf ? (
+          {leaf?.postal ? (
+            <div
+              key={leaf.key}
+              className={'pleaf ' + (leaf.dir > 0 ? 'fwd' : 'back')}
+              aria-hidden="true"
+              style={{ animationDuration: `${POSTAL_MS}ms` }}
+              onAnimationEnd={() => setLeaf((l) => (l?.key === leaf.key ? null : l))}
+            >
+              <div className="rpostal">
+                <div
+                  className="rimg"
+                  ref={(el) => {
+                    if (el && leaf.postal?.canvas) el.replaceChildren(leaf.postal.canvas);
+                  }}
+                />
+                <div className="rcap">{leaf.postal.cap}</div>
+              </div>
+            </div>
+          ) : leaf ? (
             <div
               key={leaf.key}
               className={'leaf ' + (leaf.dir > 0 ? 'fwd' : 'back')}
@@ -345,7 +407,11 @@ export function Reader({
             <IconLeft />
             <span>Anterior</span>
           </button>
-          <div className="dots" role="tablist" aria-label={sheets ? 'Hojas' : 'Notas'}>
+          <div
+            className="dots"
+            role="tablist"
+            aria-label={postals ? 'Postales' : sheets ? 'Hojas' : 'Notas'}
+          >
             {Array.from({ length: count }, (_, k) => (
               <button
                 key={k}
@@ -353,7 +419,7 @@ export function Reader({
                 role="tab"
                 aria-selected={k === i}
                 className={(k === i ? 'on' : '') + (!sheets && k === 0 ? ' c' : '')}
-                aria-label={sheets ? `Hoja ${k + 1}` : k ? `Nota ${k}` : 'Centro'}
+                aria-label={sheets ? `${unit} ${k + 1}` : k ? `Nota ${k}` : 'Centro'}
                 onClick={() => goTo(k, k > i ? 1 : -1)}
               />
             ))}

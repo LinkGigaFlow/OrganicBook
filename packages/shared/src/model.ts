@@ -57,6 +57,8 @@ export type Page = PageBase & {
    * dispositivos, para que dos entradas del mismo día se combinen al sincronizar.
    */
   day?: string;
+  /** Carpeta: solo título e icono; muestra las páginas que tiene dentro (`parentId`). */
+  folder?: true;
 };
 
 /** Formato anterior del centro (v1): se convierte al abrir. */

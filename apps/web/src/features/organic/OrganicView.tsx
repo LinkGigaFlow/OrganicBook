@@ -127,9 +127,14 @@ export function OrganicView({ page, getTitle, setTitle }: Props) {
         onMoveGroup={(g, x, y) => doc.update((d) => ({ ...d, notes: moveGroup(d.notes, g, x, y) }))}
         onStack={(moving, target) => {
           doc.update((d) => ({ ...d, notes: stackOnto(d.notes, moving, target) }));
-          const n = doc.current().notes.filter((x) => x.g === target).length;
-          toast(`Montón de ${n} notas. Tócalo para hojearlo.`);
+          const pile = doc.current().notes.filter((x) => x.g === target);
+          toast(
+            pile[0]?.kind === 'img'
+              ? `Montón de ${pile.length} postales. Tócalo para verlas una a una.`
+              : `Montón de ${pile.length} notas. Tócalo para hojearlo.`,
+          );
         }}
+        onCannotStack={() => toast('Las imágenes solo se juntan con otras imágenes')}
         onAdd={(r) => setAddMenu({ left: r.left, top: r.top, bottom: r.bottom })}
         onDropImages={(list) => void addImageNotes(list)}
       />

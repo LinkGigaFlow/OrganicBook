@@ -7,6 +7,7 @@ import { registerFlush } from '../../lib/flush';
 import { journal } from '../../lib/journal';
 import { pages } from '../../lib/pages';
 import { OrganicView } from '../organic/OrganicView';
+import { FolderView } from './FolderView';
 import { BlockBar } from './BlockBar';
 import { BlockEditor, type BlockEditorHandle } from './editor/BlockEditor';
 
@@ -15,6 +16,7 @@ const EMOJIS = [
   '🌀',
   '📓',
   '🗂️',
+  '📁',
   '📅',
   '💡',
   '✅',
@@ -134,7 +136,7 @@ export function PageView({ page }: { page: AnyPage }) {
             if (e.key === 'Enter') {
               e.preventDefault();
               void flushTitle.current(); // el título queda guardado al terminar de escribirlo
-              if (page.kind === 'page') editor.current?.focusStart();
+              if (page.kind === 'page' && !page.folder) editor.current?.focusStart();
               else e.currentTarget.blur();
             }
           }}
@@ -147,7 +149,9 @@ export function PageView({ page }: { page: AnyPage }) {
         />
       </h1>
 
-      {page.kind === 'page' ? (
+      {page.kind === 'page' && page.folder ? (
+        <FolderView id={page.id} />
+      ) : page.kind === 'page' ? (
         <>
           <BlockEditor
             ref={editor}

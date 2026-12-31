@@ -1,7 +1,7 @@
 import type { Note, OrganicPage } from '@cuaderno/shared';
 import { type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import type { Center as CenterData } from '@cuaderno/shared';
-import { IconBook, IconPlay, IconPlus } from '../../components/ui/icons';
+import { IconBook, IconImage, IconPlay, IconPlus } from '../../components/ui/icons';
 import { useFileUrl } from '../../lib/files';
 import { texToHtml, useTexReady } from '../../lib/tex';
 import { formatDuration } from '../voice/recorder';
@@ -10,6 +10,7 @@ import { KIND_ICON, styleVars } from './look';
 import {
   BOARD_STYLES,
   boardDims,
+  canStack,
   cardCenter,
   centerEmpty,
   containRect,
@@ -47,6 +48,8 @@ type Props = {
   onMoveGroup: (g: string, x: number, y: number) => void;
   /** Suelta un montón o nota sobre otro: se apilan. */
   onStack: (moving: string, target: string) => void;
+  /** Se soltó sobre algo con lo que no se puede juntar (una postal sobre otra nota). */
+  onCannotStack: () => void;
 };
 
 type Drag = {
@@ -61,7 +64,7 @@ type Drag = {
   timer: ReturnType<typeof setTimeout> | null;
   el: HTMLElement;
 };
-type DragView = { g: string; left: number; top: number; target: string | null };
+type DragView = { g: string; left: number; top: number; target: string | null; blocked?: boolean };
 
 /** Tablero: centro fijo, montones y notas alrededor, y líneas curvas hasta el centro. */
 export function Board({
@@ -72,6 +75,7 @@ export function Board({
   onDropImages,
   onMoveGroup,
   onStack,
+  onCannotStack,
 }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [W, setW] = useState(0);
@@ -190,8 +194,11 @@ export function Board({
       ev.preventDefault();
       const left = Math.min(Math.max(d.left + dx, 4), D.W - D.nw - 4);
       const top = Math.min(Math.max(d.top + dy, 4), D.H - D.nh - 4);
-      const target = dropTarget([left + D.nw / 2, top + D.nh / 2], others, D.nw);
-      show({ g: d.g, left, top, target });
+      const at: [number, number] = [left + D.nw / 2, top + D.nh / 2];
+      // Primero lo que se puede juntar: una postal puede estar encima de otra nota.
+      const fits = others.filter((o) => canStack(page.notes, d.g, o.g));
+      const target = dropTarget(at, fits, D.nw);
+      show({ g: d.g, left, top, target, blocked: !target && !!dropTarget(at, others, D.nw) });
     };
     const up = (ev: PointerEvent) => {
       if (ev.pointerId !== d.pointer) return;
@@ -202,7 +209,10 @@ export function Board({
       justDragged.current = true;
       setTimeout(() => (justDragged.current = false), 0);
       if (v.target) onStack(d.g, v.target);
-      else onMoveGroup(d.g, (v.left + D.nw / 2) / D.W, (v.top + D.nh / 2) / D.H);
+      else {
+        onMoveGroup(d.g, (v.left + D.nw / 2) / D.W, (v.top + D.nh / 2) / D.H);
+        if (v.blocked) onCannotStack();
+      }
       show(null);
     };
     const cancelled = (ev: PointerEvent) => {
@@ -262,6 +272,7 @@ export function Board({
         const top = notes[0]!;
         const index = page.notes.indexOf(top);
         const pile = notes.length > 1;
+        const postals = pile && top.kind === 'img';
         const open = () => (pile ? onOpenPile(g) : onOpen(index + 1));
         const title = top.title || KIND_LABEL[top.kind];
         return (
@@ -276,7 +287,9 @@ export function Board({
             role="button"
             tabIndex={0}
             aria-label={
-              pile ? `Montón de ${notes.length} notas: ${title}` : `${title}, nota ${index + 1}`
+              pile
+                ? `Montón de ${notes.length} ${postals ? 'postales' : 'notas'}: ${title}`
+                : `${title}, nota ${index + 1}`
             }
             data-g={g}
             style={{ left: x - D.nw / 2, top: y - D.nh / 2, width: D.nw, height: D.nh }}
@@ -296,7 +309,7 @@ export function Board({
               ? notes.slice(1, 3).map((n, k) => (
                   <span
                     key={n.id}
-                    className="layer"
+                    className={'layer' + (postals ? ' postal' : '')}
                     aria-hidden="true"
                     style={
                       {
@@ -306,13 +319,15 @@ export function Board({
                         '--ly': k ? '5px' : '3px',
                       } as CSSProperties
                     }
-                  />
+                  >
+                    {postals ? <LayerPhoto fileId={n.fileId} /> : null}
+                  </span>
                 ))
               : null}
             <NoteFace note={top} number={pile ? null : index + 1} ink={page.style.ink} />
             {pile ? (
               <span className="pcount" aria-hidden="true">
-                <IconBook />
+                {postals ? <IconImage /> : <IconBook />}
                 {notes.length}
               </span>
             ) : null}
@@ -402,6 +417,12 @@ function Center({
       {inner}
     </div>
   );
+}
+
+/** Foto de una postal que asoma detrás de su montón. */
+function LayerPhoto({ fileId }: { fileId: string | undefined }) {
+  const { url } = useFileUrl(fileId);
+  return url ? <img src={url} alt="" draggable={false} /> : null;
 }
 
 /** Cara de una tarjeta: encabezado y vista previa según el tipo. */

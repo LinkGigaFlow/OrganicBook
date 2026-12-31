@@ -183,6 +183,15 @@ test('en celular todas las zonas táctiles miden al menos 44 px', async ({ page 
   await page.getByRole('textbox', { name: 'Nueva tarea' }).fill('Estudiar');
   await page.keyboard.press('Enter');
   expect(await smallTargets(page)).toEqual([]);
+  // Carpeta vacía y diálogo para mover.
+  await openSidebar(page);
+  await page.getByRole('button', { name: 'Nueva carpeta' }).click();
+  await expect(page.locator('.folder')).toBeVisible();
+  expect(await smallTargets(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Opciones de página' }).click();
+  await page.getByRole('menuitem', { name: 'Mover a una carpeta…' }).click();
+  expect(await smallTargets(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Cancelar' }).click();
   // Editor del centro (imagen, lápiz y texto en un solo menú).
   await openSidebar(page);
   await page.getByRole('button', { name: 'Nuevo cuaderno orgánico' }).click();

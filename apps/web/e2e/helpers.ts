@@ -3,6 +3,8 @@ import { expect, type Page } from '@playwright/test';
 /** En pantallas angostas la barra lateral es un cajón: lo abre si hace falta. */
 export async function openSidebar(page: Page) {
   const menu = page.getByRole('button', { name: 'Abrir páginas' });
+  // Tras recargar, la app tarda un momento en aparecer: `isVisible` no espera.
+  await expect(menu.or(page.locator('#side:visible')).first()).toBeVisible();
   if (await menu.isVisible()) {
     if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
   }

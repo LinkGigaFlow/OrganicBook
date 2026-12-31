@@ -338,20 +338,22 @@ export function ImageEditor({
   }
   return (
     <>
-      <div className="rimg">
-        {url ? (
-          <img src={url} alt="" />
-        ) : missing ? (
-          <div className="img-missing">Imagen no disponible en este dispositivo</div>
-        ) : null}
+      <div className="rpostal">
+        <div className="rimg">
+          {url ? (
+            <img src={url} alt="" />
+          ) : missing ? (
+            <div className="img-missing">Imagen no disponible en este dispositivo</div>
+          ) : null}
+        </div>
+        <Editable
+          className="rcap"
+          html={cap}
+          label="Descripción de la imagen"
+          placeholder={capPlaceholder}
+          onChange={onCap}
+        />
       </div>
-      <Editable
-        className="rcap"
-        html={cap}
-        label="Descripción de la imagen"
-        placeholder={capPlaceholder}
-        onChange={onCap}
-      />
       <div className="rrow">
         {extra}
         <button type="button" className="btn" onClick={() => pickImage(onFile)}>
